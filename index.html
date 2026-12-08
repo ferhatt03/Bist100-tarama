@@ -20,7 +20,8 @@ button{border:0;border-radius:11px;padding:13px 18px;background:#2677e8;color:wh
 .tabs{display:flex;gap:7px;overflow:auto;padding:2px 0 8px}.tab{white-space:nowrap;background:var(--panel2);border:1px solid var(--line);color:var(--muted);padding:9px 11px;border-radius:10px;font-size:12px}.tab.active{background:#21436b;color:#fff;border-color:#3c79bb}
 .section-title{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:15px 2px 9px}.section-title h2{font-size:16px;margin:0}.count{color:var(--muted);font-size:12px}
 .list{display:grid;gap:8px}.stock{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}.stock summary{list-style:none;display:grid;grid-template-columns:1fr auto;gap:8px;padding:12px;cursor:pointer;align-items:center}.stock summary::-webkit-details-marker{display:none}.ticker{font-weight:800;font-size:15px}.meta{color:var(--muted);font-size:11px;margin-top:3px}.price{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}.pill{display:inline-block;padding:3px 7px;border-radius:20px;font-size:10px;font-weight:800;margin-top:5px;background:#26354a;color:#c7d4e5}.pill.good{background:#123c32;color:#7de0b5}.pill.wait{background:#49391d;color:#ffd17a}.pill.bad{background:#48272d;color:#ffaaaa}
-.details{border-top:1px solid var(--line);padding:11px 12px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.detail small{display:block;color:var(--muted);font-size:10px}.detail b{font-size:12px;font-variant-numeric:tabular-nums}
+.change{font-size:11px;font-weight:800;margin-top:3px}.positive{color:var(--green)}.negative{color:var(--red)}.neutral{color:var(--muted)}
+.details{border-top:1px solid var(--line);padding:11px 12px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.detail small{display:block;color:var(--muted);font-size:10px}.detail b{font-size:12px;font-variant-numeric:tabular-nums}.explain{grid-column:1/-1;background:var(--panel2);border-radius:9px;padding:10px}.explain b{font-size:12px;line-height:1.5}
 .empty{color:var(--muted);padding:20px;text-align:center;border:1px dashed var(--line);border-radius:12px}
 footer{color:var(--muted);font-size:11px;line-height:1.6;margin-top:18px}
 @media(max-width:600px){main{padding:14px 10px 36px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.metric strong{font-size:20px}.details{grid-template-columns:repeat(2,minmax(0,1fr))}.top button{width:100%}h1{font-size:20px}}
@@ -40,13 +41,8 @@ footer{color:var(--muted);font-size:11px;line-height:1.6;margin-top:18px}
     <div class="metric"><strong id="m-hata">—</strong><span>Analiz hatası</span></div>
   </div>
   <div id="scan-info" class="panel intro">Tarama zamanı ve veri kalitesi bilgileri burada gösterilecek.</div>
-  <div class="panel warning">
-    <b>Karar kuralı</b>
-    <div class="intro">İşlem değerlendirmesi için hem saatlik ana sinyal hem 4 saatlik teyit TAMAM olmalıdır. Güçlü aday + 4 saatlik teyit yalnızca öncelikli takip grubudur. Hiçbir grup otomatik alım talimatı değildir.</div>
-  </div>
-  <div class="controls">
-    <input id="search" type="search" placeholder="Hisse kodu ara (ör. ASELS)" autocomplete="off">
-  </div>
+  <div class="panel warning"><b>Karar kuralı</b><div class="intro">İşlem değerlendirmesi için hem saatlik ana sinyal hem 4 saatlik teyit TAMAM olmalıdır. Güçlü aday + 4 saatlik teyit yalnızca öncelikli takip grubudur. Hiçbir grup otomatik alım talimatı değildir.</div></div>
+  <div class="controls"><input id="search" type="search" placeholder="Hisse kodu ara (ör. ASELS)" autocomplete="off"></div>
   <div class="tabs" id="tabs">
     <button class="tab active" data-group="İŞLEM DEĞERLENDİRMESİ">İşlem değerlendirmesi</button>
     <button class="tab" data-group="ÖNCELİKLİ TAKİP">Öncelikli takip</button>
@@ -58,28 +54,29 @@ footer{color:var(--muted);font-size:11px;line-height:1.6;margin-top:18px}
   <div class="section-title"><h2 id="group-title">İşlem değerlendirmesi</h2><span class="count" id="group-count">0 hisse</span></div>
   <div id="stock-list" class="list"><div class="empty">Henüz tarama sonucu yok.</div></div>
   <footer>
-    Veri kaynağı Yahoo Finance'tır ve gecikmeli/eksik olabilir. 4 saatlik teyit, saatlik mumlardan türetilir; gerçek borsa 4 saatlik mum verisi değildir. Aynı taramada semboller sırayla gruplar halinde sorgulandığı için veri zamanları birebir aynı olmayabilir. Eski veya eksik veri görülen semboller işlem kararından önce ayrıca kontrol edilmelidir.
+    Veri kaynağı Yahoo Finance'tır ve gecikmeli/eksik olabilir. Günlük yüzde değişim, son kapanmış saatlik mumun kapanışı ile önceki İstanbul işlem seansının son kapanışı arasındadır; canlı fiyat değişimi değildir. 4 saatlik teyit saatlik mumlardan türetilir, gerçek borsa 4 saatlik mum verisi değildir. Semboller sırayla sorgulandığı için veri zamanları birebir aynı olmayabilir. Eski veya eksik veri işlem kararı öncesinde ayrıca kontrol edilmelidir.
   </footer>
 </main>
-<script src="scanner.js?v=20261208b"></script>
+<script src="scanner.js?v=20261208d"></script>
 <script>
 let currentReport=null, activeGroup="İŞLEM DEĞERLENDİRMESİ";
 const $=id=>document.getElementById(id);
 function fmt(n){return Number.isFinite(n)?n.toLocaleString("tr-TR",{maximumFractionDigits:2}):"—"}
 function fmtTime(ts){return Number.isFinite(ts)?new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",dateStyle:"short",timeStyle:"short"}).format(new Date(ts*1000)):"—"}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function pct(n){if(!Number.isFinite(n))return "Günlük değişim: —";return (n>0?"+":"")+fmt(n)+"%"}
 function updateReport(r){
  currentReport=r;
  $("m-kontrol").textContent=r.basarili+"/"+r.toplam;
  $("m-islem").textContent=r.gruplar["İŞLEM DEĞERLENDİRMESİ"].length;
  $("m-oncelik").textContent=r.gruplar["ÖNCELİKLİ TAKİP"].length;
  $("m-hata").textContent=r.hata;
- const ages=r.sonuclar.map(x=>x.hamVeriYasi).filter(Number.isFinite);
- const old=ages.filter(x=>x>7*24*60).length;
- const maxAge=ages.length?Math.max(...ages):NaN;
+ const ages=(r.sonuclar||[]).map(x=>x.hamVeriYasi).filter(Number.isFinite);
+ const old=ages.filter(x=>x>7*24*60).length,maxAge=ages.length?Math.max(...ages):NaN;
  $("scan-info").innerHTML="<b>Son tarama:</b> "+esc(r.taramaSaatiTR)+"<br><b>En eski sembol verisi:</b> "+(Number.isFinite(maxAge)?fmt(maxAge)+" dakika":"—")+" · <b>7 günden eski veri:</b> "+old+" sembol · <b>Başarılı:</b> "+r.basarili+" · <b>Hata:</b> "+r.hata;
  render();
 }
+function detail(k,v){return '<div class="detail"><small>'+esc(k)+'</small><b>'+esc(v)+'</b></div>'}
 function render(){
  if(!currentReport)return;
  const q=$("search").value.trim().toLocaleUpperCase("tr-TR");
@@ -89,27 +86,24 @@ function render(){
  rows=rows.filter(x=>(x.sembol||"").toLocaleUpperCase("tr-TR").includes(q));
  $("group-count").textContent=rows.length+" kayıt";
  if(!rows.length){$("stock-list").innerHTML='<div class="empty">Bu grupta gösterilecek kayıt yok.</div>';return;}
- if(activeGroup==="HATALAR"){
-  $("stock-list").innerHTML=rows.map(x=>'<div class="stock"><div style="padding:12px"><b>'+esc(x.sembol)+'</b><div class="meta">'+esc(x.hata)+'</div></div></div>').join("");return;
- }
+ if(activeGroup==="HATALAR"){$("stock-list").innerHTML=rows.map(x=>'<div class="stock"><div style="padding:12px"><b>'+esc(x.sembol)+'</b><div class="meta">'+esc(x.hata)+'</div></div></div>').join("");return;}
  $("stock-list").innerHTML=rows.map(x=>{
   const cls=x.karar==="İŞLEM DEĞERLENDİRMESİ"?"good":x.teyit4s==="TAMAM"?"wait":"";
-  return '<details class="stock"><summary><div><div class="ticker">'+esc(x.sembol)+'</div><div class="meta">'+esc(x.emaDurum)+' · TKE '+fmt(x.tke)+' ('+esc(x.tkeYon)+')</div><span class="pill '+cls+'">'+esc(x.karar||x.sinif)+'</span> <span class="pill '+(x.teyit4s==="TAMAM"?"good":x.teyit4s==="BEKLİYOR"?"wait":"bad")+'">4S '+esc(x.teyit4s)+'</span></div><div class="price">'+fmt(x.kapanis)+'<div class="meta">Hacim '+fmt(x.hacimOrani)+'x</div></div></summary><div class="details">'+detail("EMA 8",fmt(x.ema8))+detail("EMA 20",fmt(x.ema20))+detail("Fiyat / EMA20",x.fiyatEma20Ustu?"Üstünde":"Altında")+detail("TKE",fmt(x.tke)+" · "+x.tkeYon)+detail("MFI",fmt(x.mfi))+detail("Hacim oranı",fmt(x.hacimOrani)+"x")+detail("Ana sinyal mumu",fmtTime(x.anaSinyalZamani))+detail("Son kapanmış mum",fmtTime(x.sonMumZamani))+detail("Son ham veri",fmtTime(x.sonHamZaman))+detail("Ham veri yaşı",fmt(x.hamVeriYasi)+" dk")+detail("4S TKE",fmt(x.tke4s)+" · "+x.tkeYon4s)+detail("4S EMA",fmt(x.ema84s)+" / "+fmt(x.ema204s))+'</div></details>';
+  const d=x.gunlukDegisimYuzde??x.gunlukDegisim;
+  const changeClass=Number.isFinite(d)?d>0?"positive":d<0?"negative":"neutral":"neutral";
+  return '<details class="stock"><summary><div><div class="ticker">'+esc(x.sembol)+'</div><div class="meta">'+esc(x.emaDurum)+' · TKE '+fmt(x.tke)+' ('+esc(x.tkeYon)+')</div><div class="change '+changeClass+'">'+esc(pct(d))+'</div><span class="pill '+cls+'">'+esc(x.karar||x.sinif||"SINIFLANDIRILMADI")+'</span> <span class="pill '+(x.teyit4s==="TAMAM"?"good":x.teyit4s==="BEKLİYOR"?"wait":"bad")+'">4S '+esc(x.teyit4s)+'</span></div><div class="price">'+fmt(x.kapanis)+'<div class="meta">Hacim '+fmt(x.hacimOrani)+'x</div></div></summary><div class="details">'+
+  detail("Günlük değişim",pct(d))+detail("Önceki seans kapanışı",fmt(x.oncekiSeansKapanisi))+detail("EMA 8",fmt(x.ema8))+detail("EMA 20",fmt(x.ema20))+detail("Fiyat / EMA20",x.fiyatEma20Ustu?"Üstünde":"Altında")+
+  detail("EMA8 yukarı kesişimi",x.ema8YukariKesisim?"VAR":"YOK")+detail("EMA8 kesişim zamanı",fmtTime(x.ema8KesisimZamani))+detail("TKE sıfır yukarı kesişimi",x.tkeSifirYukariKesisim?"VAR":"YOK")+detail("TKE kesişim zamanı",fmtTime(x.tkeSifirKesisimZamani))+
+  '<div class="detail explain"><small>Ana sinyal değerlendirmesi</small><b>'+esc(x.anaSinyalAciklama||"Bu rapor eski sürümle oluşturulmuş; ayrıntılı kesişim açıklaması bulunmuyor.")+'</b></div>'+
+  detail("Ana sinyal mumu",fmtTime(x.anaSinyalZamani))+detail("Son kapanmış mum",fmtTime(x.sonMumZamani))+detail("Son ham veri",fmtTime(x.sonHamZaman))+detail("Ham veri yaşı",fmt(x.hamVeriYasi)+" dk")+
+  detail("TKE",fmt(x.tke)+" · "+x.tkeYon)+detail("MFI",fmt(x.mfi))+detail("Hacim oranı",fmt(x.hacimOrani)+"x")+detail("4S TKE",fmt(x.tke4s)+" · "+x.tkeYon4s)+detail("4S EMA",fmt(x.ema84s)+" / "+fmt(x.ema204s))+'</div></details>';
  }).join("");
 }
-function detail(k,v){return '<div class="detail"><small>'+esc(k)+'</small><b>'+esc(v)+'</b></div>'}
 $("tabs").addEventListener("click",e=>{const b=e.target.closest("button[data-group]");if(!b)return;activeGroup=b.dataset.group;document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x===b));render();});
 $("search").addEventListener("input",render);
 window.addEventListener("bist-tarama-tamamlandi",e=>updateReport(e.detail));
 window.bistRaporuGoster=updateReport;
-</script>
-
-<script>
-// GitHub Actions tarafından üretilen son raporu yükle. Manuel tarama düğmesi korunur.
-fetch("report.json?ts=" + Date.now(), {cache:"no-store"})
-  .then(r => { if (!r.ok) throw new Error("Henüz sunucu raporu yok"); return r.json(); })
-  .then(r => { if (typeof window.bistRaporuGoster === "function") window.bistRaporuGoster(r); })
-  .catch(() => {});
+fetch("report.json?ts="+Date.now(),{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("Henüz sunucu raporu yok");return r.json();}).then(r=>{if(typeof window.bistRaporuGoster==="function")window.bistRaporuGoster(r);}).catch(()=>{});
 </script>
 </body>
 </html>
