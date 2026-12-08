@@ -103,5 +103,13 @@ $("search").addEventListener("input",render);
 window.addEventListener("bist-tarama-tamamlandi",e=>updateReport(e.detail));
 window.bistRaporuGoster=updateReport;
 </script>
+
+<script>
+// GitHub Actions tarafından üretilen son raporu yükle. Manuel tarama düğmesi korunur.
+fetch("report.json?ts=" + Date.now(), {cache:"no-store"})
+  .then(r => { if (!r.ok) throw new Error("Henüz sunucu raporu yok"); return r.json(); })
+  .then(r => { if (typeof window.bistRaporuGoster === "function") window.bistRaporuGoster(r); })
+  .catch(() => {});
+</script>
 </body>
 </html>
