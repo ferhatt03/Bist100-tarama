@@ -2,512 +2,106 @@
 <html lang="tr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101827">
 <title>BIST Akıllı Tarama</title>
-
 <style>
-*{box-sizing:border-box}
-
-body{
-  margin:0;
-  padding:16px;
-  background:#101820;
-  color:#edf3f8;
-  font-family:Arial,sans-serif;
-}
-
-.container{
-  max-width:900px;
-  margin:auto;
-}
-
-header{
-  text-align:center;
-  padding:12px 0 20px;
-}
-
-header h1{
-  font-size:23px;
-  margin:0 0 7px;
-}
-
-header p{
-  color:#9eafbf;
-  font-size:13px;
-  margin:0;
-}
-
-button{
-  width:100%;
-  padding:17px;
-  border:0;
-  border-radius:12px;
-  background:#16865b;
-  color:white;
-  font-size:17px;
-  font-weight:bold;
-  cursor:pointer;
-}
-
-button:disabled{
-  opacity:.55;
-}
-
-.panel{
-  background:#1c2935;
-  border:1px solid #344454;
-  border-radius:14px;
-  padding:15px;
-  margin-top:14px;
-}
-
-.panel-title{
-  font-size:16px;
-  font-weight:bold;
-  margin-bottom:12px;
-}
-
-.status{
-  color:#bdcbd8;
-  font-size:13px;
-  line-height:1.7;
-  white-space:pre-wrap;
-  overflow-wrap:anywhere;
-}
-
-.grid{
-  display:grid;
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:10px;
-  margin-top:14px;
-}
-
-.metric{
-  background:#243544;
-  border:1px solid #3b5062;
-  border-radius:12px;
-  padding:13px;
-  min-width:0;
-}
-
-.metric small{
-  display:block;
-  color:#aab9c7;
-  font-size:12px;
-  margin-bottom:7px;
-}
-
-.metric strong{
-  display:block;
-  font-size:23px;
-  overflow-wrap:anywhere;
-}
-
-.green{color:#45d49a}
-.yellow{color:#f5c66a}
-.red{color:#ff8585}
-.blue{color:#80baff}
-
-.progress{
-  height:8px;
-  background:#344454;
-  border-radius:20px;
-  overflow:hidden;
-  margin-top:12px;
-}
-
-.progress-fill{
-  width:0%;
-  height:100%;
-  background:#25b982;
-  transition:width .3s;
-}
-
-.section{
-  margin-top:16px;
-}
-
-.section details{
-  background:#1c2935;
-  border:1px solid #344454;
-  border-radius:13px;
-  margin-bottom:10px;
-  overflow:hidden;
-}
-
-.section summary{
-  padding:15px;
-  cursor:pointer;
-  font-weight:bold;
-  font-size:15px;
-  list-style:none;
-  display:flex;
-  justify-content:space-between;
-  align-items:center;
-  gap:8px;
-}
-
-.section summary::-webkit-details-marker{
-  display:none;
-}
-
-.section summary:after{
-  content:"+";
-  color:#9fb4c6;
-  font-size:21px;
-}
-
-.section details[open] summary:after{
-  content:"−";
-}
-
-.count{
-  color:#83baff;
-  font-size:13px;
-  white-space:nowrap;
-}
-
-.items{
-  padding:0 12px 12px;
-}
-
-.item{
-  background:#243544;
-  border:1px solid #3a5062;
-  border-radius:9px;
-  padding:12px;
-  margin-top:8px;
-  font-size:13px;
-  line-height:1.65;
-  overflow-wrap:anywhere;
-}
-
-.item strong{
-  color:#8fc4ff;
-  font-size:15px;
-}
-
-.empty{
-  color:#aab9c7;
-  padding:10px;
-  font-size:13px;
-}
-
-.info{
-  color:#9eafbf;
-  font-size:12px;
-  line-height:1.6;
-  margin:17px 3px;
-}
-
-.meta{
-  font-size:12px;
-  line-height:1.8;
-  color:#bdcbd8;
-  overflow-wrap:anywhere;
-}
-
-#hisse-listesi{
-  position:absolute;
-  left:-10000px;
-  top:0;
-  width:1px;
-  height:1px;
-  overflow:hidden;
-  white-space:pre-wrap;
-}
-
-.hidden{
-  display:none;
-}
-
-@media(min-width:600px){
-  .grid{grid-template-columns:repeat(4,minmax(0,1fr))}
-}
+:root{color-scheme:dark;--bg:#0b1220;--panel:#131e30;--panel2:#19263a;--line:#29384f;--muted:#9aabc1;--text:#edf3fb;--green:#35c98a;--amber:#f2b84b;--red:#f07878;--blue:#79aefc}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:1100px;margin:auto;padding:18px 14px 48px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+h1{font-size:22px;margin:0;letter-spacing:.2px}.sub{color:var(--muted);font-size:12px;margin-top:3px}
+button{border:0;border-radius:11px;padding:13px 18px;background:#2677e8;color:white;font-weight:750;font-size:14px;cursor:pointer}button:disabled{opacity:.55}
+.status{background:var(--panel);border:1px solid var(--line);padding:11px 13px;border-radius:12px;color:var(--muted);margin-bottom:14px}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:12px 0 16px}
+.metric{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:12px}.metric strong{display:block;font-size:22px;font-variant-numeric:tabular-nums}.metric span{font-size:11px;color:var(--muted)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:13px;margin:12px 0}
+.warning{border-left:3px solid var(--amber);color:#e8d6ad}.intro{color:var(--muted);font-size:12px;margin:5px 0 0}
+.controls{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.controls input{flex:1;min-width:140px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:11px;color:var(--text);font:inherit}
+.tabs{display:flex;gap:7px;overflow:auto;padding:2px 0 8px}.tab{white-space:nowrap;background:var(--panel2);border:1px solid var(--line);color:var(--muted);padding:9px 11px;border-radius:10px;font-size:12px}.tab.active{background:#21436b;color:#fff;border-color:#3c79bb}
+.section-title{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:15px 2px 9px}.section-title h2{font-size:16px;margin:0}.count{color:var(--muted);font-size:12px}
+.list{display:grid;gap:8px}.stock{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}.stock summary{list-style:none;display:grid;grid-template-columns:1fr auto;gap:8px;padding:12px;cursor:pointer;align-items:center}.stock summary::-webkit-details-marker{display:none}.ticker{font-weight:800;font-size:15px}.meta{color:var(--muted);font-size:11px;margin-top:3px}.price{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}.pill{display:inline-block;padding:3px 7px;border-radius:20px;font-size:10px;font-weight:800;margin-top:5px;background:#26354a;color:#c7d4e5}.pill.good{background:#123c32;color:#7de0b5}.pill.wait{background:#49391d;color:#ffd17a}.pill.bad{background:#48272d;color:#ffaaaa}
+.details{border-top:1px solid var(--line);padding:11px 12px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.detail small{display:block;color:var(--muted);font-size:10px}.detail b{font-size:12px;font-variant-numeric:tabular-nums}
+.empty{color:var(--muted);padding:20px;text-align:center;border:1px dashed var(--line);border-radius:12px}
+footer{color:var(--muted);font-size:11px;line-height:1.6;margin-top:18px}
+@media(max-width:600px){main{padding:14px 10px 36px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.metric strong{font-size:20px}.details{grid-template-columns:repeat(2,minmax(0,1fr))}.top button{width:100%}h1{font-size:20px}}
 </style>
 </head>
-
 <body>
-<main class="container">
-
-<header>
-  <h1>BIST TÜM PAYLAR</h1>
-  <p>Akıllı Teknik Tarama Sistemi</p>
-</header>
-
-<button id="tarama-butonu" onclick="bistTarama()">
-  TARAMAYI BAŞLAT
-</button>
-
-<section class="panel">
-  <div class="panel-title">Tarama durumu</div>
-  <div id="durum" class="status">Tarama başlatılmayı bekliyor.</div>
-  <div class="progress">
-    <div id="ilerleme" class="progress-fill"></div>
+<main>
+  <div class="top">
+    <div><h1>BIST Akıllı Tarama</h1><div class="sub">Tüm paylar · Saatlik ana sinyal · 4 saatlik yön teyidi</div></div>
+    <button id="tarama-butonu" onclick="bistTarama()">TARAMAYI BAŞLAT</button>
   </div>
-</section>
-
-<section id="ozet" class="hidden">
-  <div class="grid">
-    <div class="metric">
-      <small>Kontrol edilen</small>
-      <strong id="kontrol">-</strong>
-    </div>
-    <div class="metric">
-      <small>Başarılı analiz</small>
-      <strong class="green" id="basarili">-</strong>
-    </div>
-    <div class="metric">
-      <small>Ana sinyal</small>
-      <strong class="blue" id="ana">-</strong>
-    </div>
-    <div class="metric">
-      <small>Güçlü aday</small>
-      <strong class="green" id="guclu">-</strong>
-    </div>
+  <div id="durum" class="status">Tarama başlatılmadı. Sonuçları görmek için taramayı başlat.</div>
+  <div class="metrics">
+    <div class="metric"><strong id="m-kontrol">—</strong><span>Kontrol edilen</span></div>
+    <div class="metric"><strong id="m-islem">—</strong><span>İşlem değerlendirmesi</span></div>
+    <div class="metric"><strong id="m-oncelik">—</strong><span>Öncelikli takip</span></div>
+    <div class="metric"><strong id="m-hata">—</strong><span>Analiz hatası</span></div>
   </div>
-
-  <div class="grid">
-    <div class="metric">
-      <small>Takip listesi</small>
-      <strong id="takip">-</strong>
-    </div>
-    <div class="metric">
-      <small>Zayıf hisseler</small>
-      <strong class="red" id="zayif">-</strong>
-    </div>
-    <div class="metric">
-      <small>4 saat teyit</small>
-      <strong class="green" id="teyit">-</strong>
-    </div>
-    <div class="metric">
-      <small>Analiz hatası</small>
-      <strong class="yellow" id="hata">-</strong>
-    </div>
+  <div id="scan-info" class="panel intro">Tarama zamanı ve veri kalitesi bilgileri burada gösterilecek.</div>
+  <div class="panel warning">
+    <b>Karar kuralı</b>
+    <div class="intro">İşlem değerlendirmesi için hem saatlik ana sinyal hem 4 saatlik teyit TAMAM olmalıdır. Güçlü aday + 4 saatlik teyit yalnızca öncelikli takip grubudur. Hiçbir grup otomatik alım talimatı değildir.</div>
   </div>
-</section>
-
-<section id="rapor-bilgisi" class="panel hidden">
-  <div class="panel-title">Veri bilgileri</div>
-  <div id="meta" class="meta"></div>
-</section>
-
-<section id="sonuclar" class="section"></section>
-
-<section id="ilk-bilgi" class="panel">
-  <div class="panel-title">Tarama hakkında</div>
-  <div class="status">
-    Tarama başladığında sonuçlar burada görüntülenecek.
-
-    Ana sinyaller, güçlü adaylar, takip listesi,
-    zayıf hisseler ve 4 saatlik teyit ayrı bölümlerde gösterilir.
+  <div class="controls">
+    <input id="search" type="search" placeholder="Hisse kodu ara (ör. ASELS)" autocomplete="off">
   </div>
-</section>
-
-<div id="hisse-listesi"></div>
-
-<p class="info">
-Bu sistem teknik tarama ve eğitim amaçlıdır.
-Otomatik alım-satım yapmaz. Yahoo Finance verileri
-gecikmeli veya eksik olabilir. 4 saatlik teyit,
-saatlik mumlardan oluşturulur. İşlem kararı vermeden
-önce fiyat ve verileri ayrıca kontrol edin.
-</p>
-
+  <div class="tabs" id="tabs">
+    <button class="tab active" data-group="İŞLEM DEĞERLENDİRMESİ">İşlem değerlendirmesi</button>
+    <button class="tab" data-group="ÖNCELİKLİ TAKİP">Öncelikli takip</button>
+    <button class="tab" data-group="TEYİT BEKLEYEN">Teyit bekleyen</button>
+    <button class="tab" data-group="TAKİP LİSTESİ">Takip listesi</button>
+    <button class="tab" data-group="ZAYIF">Zayıf</button>
+    <button class="tab" data-group="HATALAR">Hatalar</button>
+  </div>
+  <div class="section-title"><h2 id="group-title">İşlem değerlendirmesi</h2><span class="count" id="group-count">0 hisse</span></div>
+  <div id="stock-list" class="list"><div class="empty">Henüz tarama sonucu yok.</div></div>
+  <footer>
+    Veri kaynağı Yahoo Finance'tır ve gecikmeli/eksik olabilir. 4 saatlik teyit, saatlik mumlardan türetilir; gerçek borsa 4 saatlik mum verisi değildir. Aynı taramada semboller sırayla gruplar halinde sorgulandığı için veri zamanları birebir aynı olmayabilir. Eski veya eksik veri görülen semboller işlem kararından önce ayrıca kontrol edilmelidir.
+  </footer>
 </main>
-
 <script src="scanner.js"></script>
-
 <script>
-(function(){
-
-const kaynak=document.getElementById("hisse-listesi");
-const durum=document.getElementById("durum");
-const ilerleme=document.getElementById("ilerleme");
-const sonuclar=document.getElementById("sonuclar");
-
-let sonMetin="";
-
-function sayiBul(metin,desen){
-  const eslesme=metin.match(desen);
-  return eslesme?eslesme[1]:"-";
+let currentReport=null, activeGroup="İŞLEM DEĞERLENDİRMESİ";
+const $=id=>document.getElementById(id);
+function fmt(n){return Number.isFinite(n)?n.toLocaleString("tr-TR",{maximumFractionDigits:2}):"—"}
+function fmtTime(ts){return Number.isFinite(ts)?new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",dateStyle:"short",timeStyle:"short"}).format(new Date(ts*1000)):"—"}
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function updateReport(r){
+ currentReport=r;
+ $("m-kontrol").textContent=r.basarili+"/"+r.toplam;
+ $("m-islem").textContent=r.gruplar["İŞLEM DEĞERLENDİRMESİ"].length;
+ $("m-oncelik").textContent=r.gruplar["ÖNCELİKLİ TAKİP"].length;
+ $("m-hata").textContent=r.hata;
+ const ages=r.sonuclar.map(x=>x.hamVeriYasi).filter(Number.isFinite);
+ const old=ages.filter(x=>x>7*24*60).length;
+ const maxAge=ages.length?Math.max(...ages):NaN;
+ $("scan-info").innerHTML="<b>Son tarama:</b> "+esc(r.taramaSaatiTR)+"<br><b>En eski sembol verisi:</b> "+(Number.isFinite(maxAge)?fmt(maxAge)+" dakika":"—")+" · <b>7 günden eski veri:</b> "+old+" sembol · <b>Başarılı:</b> "+r.basarili+" · <b>Hata:</b> "+r.hata;
+ render();
 }
-
-function eleman(etiket,metin,cls){
-  const e=document.createElement(etiket);
-  e.textContent=metin;
-  if(cls)e.className=cls;
-  return e;
+function render(){
+ if(!currentReport)return;
+ const q=$("search").value.trim().toLocaleUpperCase("tr-TR");
+ const titleMap={"İŞLEM DEĞERLENDİRMESİ":"İşlem değerlendirmesi","ÖNCELİKLİ TAKİP":"Öncelikli takip","TEYİT BEKLEYEN":"Ana sinyal – teyit bekleyen","TAKİP LİSTESİ":"Takip listesi","ZAYIF":"Zayıf hisseler","HATALAR":"Analiz hataları"};
+ $("group-title").textContent=titleMap[activeGroup];
+ let rows=activeGroup==="HATALAR"?currentReport.hatalar:currentReport.gruplar[activeGroup]||[];
+ rows=rows.filter(x=>(x.sembol||"").toLocaleUpperCase("tr-TR").includes(q));
+ $("group-count").textContent=rows.length+" kayıt";
+ if(!rows.length){$("stock-list").innerHTML='<div class="empty">Bu grupta gösterilecek kayıt yok.</div>';return;}
+ if(activeGroup==="HATALAR"){
+  $("stock-list").innerHTML=rows.map(x=>'<div class="stock"><div style="padding:12px"><b>'+esc(x.sembol)+'</b><div class="meta">'+esc(x.hata)+'</div></div></div>').join("");return;
+ }
+ $("stock-list").innerHTML=rows.map(x=>{
+  const cls=x.karar==="İŞLEM DEĞERLENDİRMESİ"?"good":x.teyit4s==="TAMAM"?"wait":"";
+  return '<details class="stock"><summary><div><div class="ticker">'+esc(x.sembol)+'</div><div class="meta">'+esc(x.emaDurum)+' · TKE '+fmt(x.tke)+' ('+esc(x.tkeYon)+')</div><span class="pill '+cls+'">'+esc(x.karar||x.sinif)+'</span> <span class="pill '+(x.teyit4s==="TAMAM"?"good":x.teyit4s==="BEKLİYOR"?"wait":"bad")+'">4S '+esc(x.teyit4s)+'</span></div><div class="price">'+fmt(x.kapanis)+'<div class="meta">Hacim '+fmt(x.hacimOrani)+'x</div></div></summary><div class="details">'+detail("EMA 8",fmt(x.ema8))+detail("EMA 20",fmt(x.ema20))+detail("Fiyat / EMA20",x.fiyatEma20Ustu?"Üstünde":"Altında")+detail("TKE",fmt(x.tke)+" · "+x.tkeYon)+detail("MFI",fmt(x.mfi))+detail("Hacim oranı",fmt(x.hacimOrani)+"x")+detail("Ana sinyal mumu",fmtTime(x.anaSinyalZamani))+detail("Son kapanmış mum",fmtTime(x.sonMumZamani))+detail("Son ham veri",fmtTime(x.sonHamZaman))+detail("Ham veri yaşı",fmt(x.hamVeriYasi)+" dk")+detail("4S TKE",fmt(x.tke4s)+" · "+x.tkeYon4s)+detail("4S EMA",fmt(x.ema84s)+" / "+fmt(x.ema204s))+'</div></details>';
+ }).join("");
 }
-
-function bolumOlustur(baslik,icerik,acik){
-  const detay=document.createElement("details");
-  if(acik)detay.open=true;
-
-  const ozet=document.createElement("summary");
-  ozet.appendChild(document.createTextNode(baslik));
-  detay.appendChild(ozet);
-
-  const alan=eleman("div","","items");
-  const satirlar=icerik.split("\n")
-    .map(x=>x.trim())
-    .filter(x=>x && !/^[-=]{3,}$/.test(x));
-
-  if(!satirlar.length){
-    alan.appendChild(eleman("div","Kayıt bulunamadı.","empty"));
-  }else{
-    satirlar.forEach(s=>{
-      const kart=eleman("div","","item");
-      const ilk=s.split("|")[0].trim();
-
-      if(/^[A-Z0-9]{3,6}$/.test(ilk)){
-        kart.appendChild(eleman("strong",ilk));
-        kart.appendChild(document.createElement("br"));
-        kart.appendChild(document.createTextNode(s.slice(ilk.length).trim()));
-      }else{
-        kart.textContent=s;
-      }
-      alan.appendChild(kart);
-    });
-  }
-
-  detay.appendChild(alan);
-  return detay;
-}
-
-function bolumBul(metin,numara){
-  const baslik=new RegExp(
-    "(?:^|\\n)"+numara+"\\. [^\\n]*\\n"
-  );
-  const eslesme=metin.match(baslik);
-
-  if(eslesme){
-    const bas=eslesme.index+eslesme[0].length;
-    const sonraki=metin.slice(bas).search(/\n\d+\. [^\n]*\n/);
-    return sonraki<0?metin.slice(bas):metin.slice(bas,bas+sonraki);
-  }
-
-  // Analiz hataları başlığı numarasız gelirse de göster.
-  if(numara===7){
-    const hataBasligi=/(?:^|\n)ANALİZ HATALARI[^\n]*\n/;
-    const hataEslesmesi=metin.match(hataBasligi);
-    if(hataEslesmesi){
-      const bas=hataEslesmesi.index+hataEslesmesi[0].length;
-      return metin.slice(bas);
-    }
-  }
-
-  return "";
-}
-
-function bolumSayisi(metin,numara){
-  const r=new RegExp(numara+"\\. [^\\n]*\\((\\d+)\\)");
-  const m=metin.match(r);
-  return m?m[1]:"-";
-}
-
-function raporuGoster(metin){
-  if(!metin.includes("BIST TÜM PAYLAR TARAMA RAPORU"))return;
-
-  sonMetin=metin;
-
-  document.getElementById("ilk-bilgi").classList.add("hidden");
-  document.getElementById("ozet").classList.remove("hidden");
-  document.getElementById("rapor-bilgisi").classList.remove("hidden");
-
-  document.getElementById("kontrol").textContent=
-    sayiBul(metin,/Kontrol:\s*(\d+\s*\/\s*\d+)/);
-  document.getElementById("basarili").textContent=
-    sayiBul(metin,/Başarılı:\s*(\d+)/);
-  document.getElementById("ana").textContent=bolumSayisi(metin,1);
-  document.getElementById("guclu").textContent=bolumSayisi(metin,2);
-  document.getElementById("takip").textContent=bolumSayisi(metin,3);
-  document.getElementById("zayif").textContent=bolumSayisi(metin,4);
-
-  const teyit=sayiBul(metin,/TEYİT TAMAM \((\d+)\)/);
-  document.getElementById("teyit").textContent=teyit;
-
-  document.getElementById("hata").textContent=
-    sayiBul(metin,/ANALİZ HATALARI \((\d+)\)/);
-
-  const veriSatiri=metin.match(
-    /GÜNCEL VERİ:.*(?:\n|$)/
-  );
-  const enEski=metin.match(
-    /En eski Yahoo verisi:.*(?:\n|$)/
-  );
-  const tarama=metin.match(/Tarama:.*(?:\n|$)/);
-
-  document.getElementById("meta").textContent=
-    (tarama?tarama[0]:"")+
-    (veriSatiri?veriSatiri[0]:"")+
-    (enEski?enEski[0]:"");
-
-  sonuclar.replaceChildren();
-
-  const bolumler=[
-    ["1. ANA SİNYALLER",1,true],
-    ["2. GÜÇLÜ ADAYLAR",2,false],
-    ["3. TAKİP LİSTESİ",3,false],
-    ["4. ZAYIF HİSSELER",4,false],
-    ["5. 4 SAATLİK TEYİT",5,false],
-    ["6. GÜÇLÜ ADAY + 4 SAATLİK TEYİT KESİŞİMİ",6,false],
-    ["7. ANALİZ HATALARI",7,false]
-  ];
-
-  bolumler.forEach(([baslik,no,acik])=>{
-    const icerik=bolumBul(metin,no);
-    if(icerik.trim()){
-      sonuclar.appendChild(
-        bolumOlustur(baslik,icerik,acik)
-      );
-    }
-  });
-
-  ilerleme.style.width="100%";
-  durum.textContent="Tarama tamamlandı. Sonuçlar hazır.";
-}
-
-function ilerlemeGuncelle(metin){
-  if(metin.includes("BIST TÜM PAYLAR TARAMA RAPORU")){
-    raporuGoster(metin);
-    return;
-  }
-
-  if(metin.includes("BIST TARAMASI DEVAM EDİYOR")){
-    document.getElementById("ilk-bilgi").classList.remove("hidden");
-    document.getElementById("ozet").classList.add("hidden");
-    document.getElementById("rapor-bilgisi").classList.add("hidden");
-    sonuclar.replaceChildren();
-
-    durum.textContent=metin;
-
-    const kontrol=metin.match(/Kontrol:\s*(\d+)\s*\/\s*(\d+)/);
-    if(kontrol){
-      const oran=Number(kontrol[1])/Number(kontrol[2])*100;
-      ilerleme.style.width=oran+"%";
-    }
-  }else if(metin.includes("ALINAMADI")){
-    durum.textContent=metin;
-    ilerleme.style.width="0%";
-  }
-}
-
-const izleyici=new MutationObserver(()=>{
-  const metin=kaynak.textContent||"";
-  if(metin!==sonMetin){
-    ilerlemeGuncelle(metin);
-  }
-});
-
-izleyici.observe(kaynak,{
-  childList:true,
-  subtree:true,
-  characterData:true
-});
-
-})();
+function detail(k,v){return '<div class="detail"><small>'+esc(k)+'</small><b>'+esc(v)+'</b></div>'}
+$("tabs").addEventListener("click",e=>{const b=e.target.closest("button[data-group]");if(!b)return;activeGroup=b.dataset.group;document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x===b));render();});
+$("search").addEventListener("input",render);
+window.addEventListener("bist-tarama-tamamlandi",e=>updateReport(e.detail));
+window.bistRaporuGoster=updateReport;
 </script>
-
 </body>
 </html>
