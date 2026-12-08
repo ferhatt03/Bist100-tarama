@@ -4,8 +4,9 @@ const PERIYOT = 3600;
 const KESISIM_BAKIS = 3;
 const TKE_EMA_PERIYODU = 5;
 const VERI_ARALIGI = "3mo";
-const GRUP_BOYUTU = 5;
-const GRUP_BEKLEME = 700;
+const GRUP_BOYUTU = 1;
+const GRUP_BEKLEME = 1200;
+const YAHOO_429_BEKLEMELERI = [2000, 5000, 10000];
 const TAM_BIST_SAYFA = "https://proxy.cors.dev/https://bistsirketleri.com/bist-hisseleri/";
 
 async function bistTumPaylariGetir() {
@@ -79,9 +80,21 @@ function dortSaatlikGrupla(mumlar){
   return out;
 }
 
+async function yahooVeriGetir(url){
+  for(let deneme=0;deneme<=YAHOO_429_BEKLEMELERI.length;deneme++){
+    const cevap=await fetch(url,{cache:"no-store"});
+    if(cevap.ok)return cevap;
+    if(cevap.status!==429||deneme===YAHOO_429_BEKLEMELERI.length){
+      throw new Error("Yahoo veri isteği başarısız: "+cevap.status);
+    }
+    await new Promise(resolve=>setTimeout(resolve,YAHOO_429_BEKLEMELERI[deneme]));
+  }
+  throw new Error("Yahoo veri isteği başarısız");
+}
+
 async function hisseAnaliz(sembol){
   const url="https://proxy.cors.dev/https://query1.finance.yahoo.com/v8/finance/chart/"+sembol+".IS?range="+VERI_ARALIGI+"&interval=1h&includePrePost=false&_="+Date.now();
-  const cevap=await fetch(url,{cache:"no-store"});if(!cevap.ok)throw new Error("Yahoo veri isteği başarısız: "+cevap.status);
+  const cevap=await yahooVeriGetir(url);
   const json=await cevap.json(),res=json?.chart?.result?.[0];if(!res?.timestamp?.length)throw new Error("Yahoo verisi bulunamadı");
   const q=res.indicators?.quote?.[0];if(!q)throw new Error("Mum verileri bulunamadı");
   const now=Math.floor(Date.now()/1000),raw=[];
