@@ -132,10 +132,11 @@ async function bistTarama(){
   const groups = {"İŞLEM DEĞERLENDİRMESİ":[],"ÖNCELİKLİ TAKİP":[],"TEYİT BEKLEYEN":[],"TAKİP LİSTESİ":[],"ZAYIF":[]};
   for (const x of results) { const g = kararGrubu(x); if (groups[g]) groups[g].push(x); }
   groups["İŞLEM DEĞERLENDİRMESİ"].sort(sayiSira); groups["ÖNCELİKLİ TAKİP"].sort(sayiSira);
-  const report = {taramaSaati:new Date().toISOString(),taramaSaatiTR:new Date().toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",hour12:false}),toplam:symbols.length,basarili:results.length,hata:errors.length,sonuclar:results.map(x=>({...x,sinif:siniflandir(x),karar:kararGrubu(x)})),gruplar,hatalar:errors};
+  const report = {taramaSaati:new Date().toISOString(),taramaSaatiTR:new Date().toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",hour12:false}),toplam:symbols.length,basarili:results.length,hata:errors.length,sonuclar:results.map(x=>({...x,sinif:siniflandir(x),karar:kararGrubu(x)})),gruplar:groups,hatalar:errors};
   await fs.writeFile("report.json", JSON.stringify(report, null, 2) + "\n", "utf8");
   console.log(`Tamamlandı: ${results.length}/${symbols.length} başarılı · ${errors.length} hata`);
   return report;
 }
 
 bistTarama().catch(error => { console.error(error); process.exitCode = 1; });
+
