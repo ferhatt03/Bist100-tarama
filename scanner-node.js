@@ -22,19 +22,31 @@ async function bistTumPaylariGetir() {
   const kodlar = [];
   const satirlar = html.match(/<tr\b[\s\S]*?<\/tr>/gi) || [];
   for (const satir of satirlar) {
-    // Başlık satırlarını ve ilk hücresi veri hücresi olmayan satırları atla.
-    if (/<th\b/i.test(satir)) continue;
-    const hucreler = [...satir.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)]
-      .map(m => m[1].replace(/<[^>]*>/g, " ").replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").trim().toLocaleUpperCase("tr-TR"));
+    // Eski çalışan hücre okuma yöntemi korunur; hem td hem th hücreleri okunur.
+    const hucreler = [...satir.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)]
+      .map(m => m[1]
+        .replace(/<[^>]*>/g, " ")
+        .replace(/&nbsp;/gi, " ")
+        .replace(/&amp;/gi, "&")
+        .replace(/&#0*39;|&apos;/gi, "'")
+        .trim()
+        .toLocaleUpperCase("tr-TR"));
     if (hucreler.length < 2) continue;
-    const kod = hucreler[0].replace(/\s+/g, "").trim();
-    if (!/^(?=.*[A-Z])[A-Z0-9]{3,6}$/.test(kod)) continue;
+
+    // Kaynak tablodaki satırdan pay kodu yakalanır; başlık kelimesi PAZAR kesinlikle alınmaz.
+    const kod = hucreler.find(x => /^(?=.*[A-Z])[A-Z0-9]{3,6}$/.test(x));
+    if (!kod || kod === "PAZAR") continue;
+
     const tum = hucreler.join(" ");
     if (/BORSA YATIRIM FONU|\bBYF\b|YATIRIM FONU|PORTFOY|PORTFÖY|VARANT|SERTIFIKA|SERTİFİKA|ETF/.test(tum)) continue;
     if (!kodlar.includes(kod)) kodlar.push(kod);
   }
-  if (kodlar.length < 300) throw new Error("Yeterli pay kodu çıkarılamadı: " + kodlar.length);
-  if (kodlar.includes("PAZAR")) throw new Error("Pay listesi doğrulaması başarısız: PAZAR başlık kelimesi sembol olarak algılandı.");
+
+  if (kodlar.length < 300) {
+    throw new Error("Yeterli pay kodu çıkarılamadı: " + kodlar.length + ". Kaynak HTML yapısı değişmiş olabilir.");
+  }
+  if (kodlar.includes("PAZAR")) throw new Error("Pay listesi doğrulaması başarısız: PAZAR sembol olarak algılandı.");
+  console.log("BIST kaynak listesinden " + kodlar.length + " pay kodu alındı.");
   return kodlar.sort();
 }
 
