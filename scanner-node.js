@@ -1,23 +1,25 @@
-// BIST AKILLI TARAMA - Yeni karar motoru
+// BIST AKILLI TARAMA - GitHub Actions / Node.js sürümü
+const { writeFile } = require("node:fs/promises");
 // Teknik ön elemedir; otomatik alım-satım yapmaz.
 const PERIYOT = 3600;
 const KESISIM_BAKIS = 3;
 const TKE_EMA_PERIYODU = 5;
 const VERI_ARALIGI = "3mo";
-const GRUP_BOYUTU = 4;
-const GRUP_BEKLEME = 350;
+const GRUP_BOYUTU = 5;
+const GRUP_BEKLEME = 500;
 const YAHOO_429_BEKLEMELERI = [2000, 5000, 10000];
-const TAM_BIST_SAYFA = "https://proxy.cors.dev/https://bistsirketleri.com/bist-hisseleri/";
+const TAM_BIST_SAYFA = "https://bistsirketleri.com/bist-hisseleri/";
 
 async function bistTumPaylariGetir() {
-  const cevap = await fetch(TAM_BIST_SAYFA + "?_=" + Date.now(), {cache:"no-store", credentials:"omit"});
-  if (!cevap.ok) throw new Error("BIST pay listesi alınamadı: " + (cevap.headers.get("X-Cors-Error") || cevap.status));
+  const cevap = await fetch(TAM_BIST_SAYFA + "?_=" + Date.now(), {cache:"no-store"});
+  if (!cevap.ok) throw new Error("BIST pay listesi alınamadı: " + cevap.status);
   const html = await cevap.text();
   if (!html || html.length < 10000) throw new Error("BIST liste sayfası eksik geldi.");
-  const belge = new DOMParser().parseFromString(html, "text/html");
   const kodlar = [];
-  for (const satir of belge.querySelectorAll("tr")) {
-    const hucreler = [...satir.querySelectorAll("th,td")].map(h => (h.textContent||"").trim().toLocaleUpperCase("tr-TR"));
+  const satirlar = html.match(/<tr\b[\s\S]*?<\/tr>/gi) || [];
+  for (const satir of satirlar) {
+    const hucreler = [...satir.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)]
+      .map(m => m[1].replace(/<[^>]*>/g," ").replace(/&nbsp;/gi," ").replace(/&amp;/gi,"&").trim().toLocaleUpperCase("tr-TR"));
     if (hucreler.length < 2) continue;
     const kod = hucreler.find(m => /^(?=.*[A-Z])[A-Z0-9]{3,6}$/.test(m));
     if (!kod) continue;
@@ -108,7 +110,7 @@ async function yahooVeriGetir(url){
   throw new Error("Yahoo veri isteği başarısız");
 }
 async function hisseAnaliz(sembol){
-  const url="https://proxy.cors.dev/https://query1.finance.yahoo.com/v8/finance/chart/"+sembol+".IS?range="+VERI_ARALIGI+"&interval=1h&includePrePost=false&_="+Date.now();
+  const url="https://query1.finance.yahoo.com/v8/finance/chart/"+sembol+".IS?range="+VERI_ARALIGI+"&interval=1h&includePrePost=false&_="+Date.now();
   const cevap=await yahooVeriGetir(url),json=await cevap.json(),res=json?.chart?.result?.[0];
   if(!res?.timestamp?.length)throw new Error("Yahoo verisi bulunamadı");
   const q=res.indicators?.quote?.[0];if(!q)throw new Error("Mum verileri bulunamadı");
@@ -147,28 +149,22 @@ function siniflandir(x){
 function kararGrubu(x){if(x.anaSinyal&&x.teyit4s==="TAMAM")return "İŞLEM DEĞERLENDİRMESİ";if(siniflandir(x)==="GÜÇLÜ ADAY"&&x.teyit4s==="TAMAM")return "ÖNCELİKLİ TAKİP";if(x.anaSinyal)return "TEYİT BEKLEYEN";return siniflandir(x);}
 function sayiSira(a,b){return (Number.isFinite(b.tke4s)?b.tke4s:-Infinity)-(Number.isFinite(a.tke4s)?a.tke4s:-Infinity)||((Number.isFinite(b.hacimOrani)?b.hacimOrani:-Infinity)-(Number.isFinite(a.hacimOrani)?a.hacimOrani:-Infinity));}
 async function bistTarama(){
-  if(window.taramaDevamEdiyor)return;window.taramaDevamEdiyor=true;
-  const btn=document.querySelector("#tarama-butonu"),status=document.querySelector("#durum");
-  if(btn){btn.disabled=true;btn.textContent="TARAMA YAPILIYOR...";}
-  try{
-    const symbols=await bistTumPaylariGetir(),results=[],errors=[],total=Math.ceil(symbols.length/GRUP_BOYUTU);
-    for(let start=0;start<symbols.length;start+=GRUP_BOYUTU){
-      const group=symbols.slice(start,start+GRUP_BOYUTU),batch=await Promise.allSettled(group.map(hisseAnaliz));
-      batch.forEach((r,i)=>r.status==="fulfilled"?results.push(r.value):errors.push({sembol:group[i],hata:r.reason?.message||"Bilinmeyen hata"}));
-      const done=results.length+errors.length;
-      if(status)status.textContent=`Tarama sürüyor: ${done}/${symbols.length} hisse · ${Math.floor(start/GRUP_BOYUTU)+1}/${total} grup · ${errors.length} hata`;
-      if(start+GRUP_BOYUTU<symbols.length)await new Promise(r=>setTimeout(r,GRUP_BEKLEME));
-    }
-    const groups={"İŞLEM DEĞERLENDİRMESİ":[],"ÖNCELİKLİ TAKİP":[],"TEYİT BEKLEYEN":[],"TAKİP LİSTESİ":[],"ZAYIF":[]};
-    const enriched=results.map(x=>({...x,sinif:siniflandir(x),karar:kararGrubu(x)}));
-    for(const x of enriched){if(groups[x.karar])groups[x.karar].push(x);}
-    groups["İŞLEM DEĞERLENDİRMESİ"].sort(sayiSira);groups["ÖNCELİKLİ TAKİP"].sort(sayiSira);
-    const report={taramaSaati:new Date().toISOString(),taramaSaatiTR:new Date().toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",hour12:false}),toplam:symbols.length,basarili:results.length,hata:errors.length,sonuclar:enriched,gruplar:groups,hatalar:errors};
-    window.bistSonRapor=report;window.dispatchEvent(new CustomEvent("bist-tarama-tamamlandi",{detail:report}));
-    if(status)status.textContent=`Tarama tamamlandı · ${results.length}/${symbols.length} başarılı · ${errors.length} hata`;
-    if(typeof window.bistRaporuGoster==="function")window.bistRaporuGoster(report);
-    return report;
-  }catch(e){if(status)status.textContent="Tarama durdu: "+e.message;alert("Tarama başlatılamadı:\n"+e.message);}
-  finally{window.taramaDevamEdiyor=false;if(btn){btn.disabled=false;btn.textContent="TARAMAYI BAŞLAT";}}
+  const symbols=await bistTumPaylariGetir(),results=[],errors=[],total=Math.ceil(symbols.length/GRUP_BOYUTU);
+  for(let start=0;start<symbols.length;start+=GRUP_BOYUTU){
+    const group=symbols.slice(start,start+GRUP_BOYUTU),batch=await Promise.allSettled(group.map(hisseAnaliz));
+    batch.forEach((r,i)=>r.status==="fulfilled"?results.push(r.value):errors.push({sembol:group[i],hata:r.reason?.message||"Bilinmeyen hata"}));
+    const done=results.length+errors.length;
+    console.log(`Tarama: ${done}/${symbols.length} · ${Math.floor(start/GRUP_BOYUTU)+1}/${total} grup · ${errors.length} hata`);
+    if(start+GRUP_BOYUTU<symbols.length)await new Promise(r=>setTimeout(r,GRUP_BEKLEME));
+  }
+  const groups={"İŞLEM DEĞERLENDİRMESİ":[],"ÖNCELİKLİ TAKİP":[],"TEYİT BEKLEYEN":[],"TAKİP LİSTESİ":[],"ZAYIF":[]};
+  const enriched=results.map(x=>({...x,sinif:siniflandir(x),karar:kararGrubu(x)}));
+  for(const x of enriched){if(groups[x.karar])groups[x.karar].push(x);}
+  groups["İŞLEM DEĞERLENDİRMESİ"].sort(sayiSira);groups["ÖNCELİKLİ TAKİP"].sort(sayiSira);
+  const report={taramaSaati:new Date().toISOString(),taramaSaatiTR:new Date().toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",hour12:false}),toplam:symbols.length,basarili:results.length,hata:errors.length,sonuclar:enriched,gruplar:groups,hatalar:errors};
+  await writeFile("report.json",JSON.stringify(report,null,2),"utf8");
+  console.log(`Tarama tamamlandı · ${results.length}/${symbols.length} başarılı · ${errors.length} hata`);
+  console.log("Rapor report.json dosyasına yazıldı.");
+  return report;
 }
-window.bistTarama=bistTarama;window.hisseAnaliz=hisseAnaliz;
+bistTarama().catch(e=>{console.error("Tarama durdu:",e);process.exitCode=1;});
