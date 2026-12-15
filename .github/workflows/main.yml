@@ -1,34 +1,52 @@
+
 name: BIST Otomatik Tarama
+
 on:
   workflow_dispatch:
   schedule:
     - cron: "0 7-15 * * 1-5"
+
 permissions:
   contents: write
+
 concurrency:
   group: bist-otomatik-tarama
   cancel-in-progress: false
+
 jobs:
   tarama:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+
     steps:
       - name: Depoyu al
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
       - name: Node.js kur
         uses: actions/setup-node@v4
         with:
           node-version: 20
+
       - name: BIST taramasını çalıştır
         run: node scanner-node.js
+
       - name: Sonuç dosyasını depoya kaydet
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
           git add report.json
+
           if git diff --cached --quiet; then
-            echo "Rapor değişmedi; yeni commit gerekmiyor."
-          else
-            git commit -m "BIST tarama raporunu güncelle"
-            git push
+            echo "Rapor değişmedi."
+            exit 0
           fi
+
+          git commit -m "BIST tarama raporunu güncelle"
+
+          git fetch origin main
+          git rebase origin/main
+
+          git push origin HEAD:main
