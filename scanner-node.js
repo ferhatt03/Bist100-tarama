@@ -11,43 +11,76 @@ const GRUP_BEKLEME = 500;
 const YAHOO_429_BEKLEMELERI = [2000, 5000, 10000];
 const TAM_BIST_SAYFA = "https://bistsirketleri.com/bist-hisseleri/";
 
-// Yalnızca gerçek tablo veri satırlarının ilk hücresinden pay kodu alır.
-// Başlık satırındaki "Pazar" kelimesinin PAZAR diye hisseye dönüşmesini önler.
+// Yalnızca gerçek tablo veri satırlarının İLK hücresinden pay kodu alır.
+// Başlık satırındaki "Pazar" sütunu hiçbir zaman sembol olarak değerlendirilmez.
 async function bistTumPaylariGetir() {
   const cevap = await fetch(TAM_BIST_SAYFA + "?_=" + Date.now(), { cache: "no-store" });
   if (!cevap.ok) throw new Error("BIST pay listesi alınamadı: " + cevap.status);
-  const html = await cevap.text();
-  if (!html || html.length < 10000) throw new Error("BIST liste sayfası eksik geldi.");
 
-  const kodlar = [];
+  const html = await cevap.text();
+  if (!html || html.length < 10000) {
+    throw new Error("BIST liste sayfası eksik geldi.");
+  }
+
+  const kodlar = new Set();
   const satirlar = html.match(/<tr\b[\s\S]*?<\/tr>/gi) || [];
+
   for (const satir of satirlar) {
-    // Eski çalışan hücre okuma yöntemi korunur; hem td hem th hücreleri okunur.
     const hucreler = [...satir.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)]
       .map(m => m[1]
+        .replace(/<script\b[\s\S]*?<\/script>/gi, " ")
+        .replace(/<style\b[\s\S]*?<\/style>/gi, " ")
         .replace(/<[^>]*>/g, " ")
-        .replace(/&nbsp;/gi, " ")
+        .replace(/&nbsp;|&#0*160;/gi, " ")
         .replace(/&amp;/gi, "&")
         .replace(/&#0*39;|&apos;/gi, "'")
+        .replace(/&#0*45;|&ndash;|&mdash;/gi, "-")
+        .replace(/\s+/g, " ")
         .trim()
         .toLocaleUpperCase("tr-TR"));
+
+    // Başlık veya boş satırları ele.
     if (hucreler.length < 2) continue;
 
-    // Kaynak tablodaki satırdan pay kodu yakalanır; başlık kelimesi PAZAR kesinlikle alınmaz.
-    const kod = hucreler.find(x => /^(?=.*[A-Z])[A-Z0-9]{3,6}$/.test(x));
-    if (!kod || kod === "PAZAR") continue;
+    // Kritik düzeltme: sembol yalnızca birinci hücreden alınır.
+    // Diğer sütunlardaki "PAZAR", şirket türü veya açıklama sembol olamaz.
+    const ilkHucre = hucreler[0];
+    if (!ilkHucre || ilkHucre === "PAZAR" || ilkHucre === "HİSSE KODU" ||
+        ilkHucre === "KOD" || ilkHucre === "SEMBOL" || ilkHucre === "BORSA KODU") {
+      continue;
+    }
+
+    // İlk hücrede yalnızca geçerli biçimdeki pay kodu varsa kabul et.
+    const kodEslesmesi = ilkHucre.match(/^([A-Z0-9]{3,6})$/);
+    if (!kodEslesmesi) continue;
+    const kod = kodEslesmesi[1];
+
+    // Başlık kelimesi veya başlık benzeri içerik hiçbir koşulda alınmaz.
+    if (kod === "PAZAR") continue;
 
     const tum = hucreler.join(" ");
-    if (/BORSA YATIRIM FONU|\bBYF\b|YATIRIM FONU|PORTFOY|PORTFÖY|VARANT|SERTIFIKA|SERTİFİKA|ETF/.test(tum)) continue;
-    if (!kodlar.includes(kod)) kodlar.push(kod);
+    if (/BORSA YATIRIM FONU|\bBYF\b|YATIRIM FONU|PORTFOY|PORTFÖY|VARANT|SERTIFIKA|SERTİFİKA|ETF/.test(tum)) {
+      continue;
+    }
+
+    kodlar.add(kod);
   }
 
-  if (kodlar.length < 300) {
-    throw new Error("Yeterli pay kodu çıkarılamadı: " + kodlar.length + ". Kaynak HTML yapısı değişmiş olabilir.");
+  const sonuc = [...kodlar].sort();
+
+  if (sonuc.length < 300) {
+    throw new Error(
+      "Yeterli pay kodu çıkarılamadı: " + sonuc.length +
+      ". Kaynak HTML yapısı değişmiş olabilir; tarama güvenlik için durduruldu."
+    );
   }
-  if (kodlar.includes("PAZAR")) throw new Error("Pay listesi doğrulaması başarısız: PAZAR sembol olarak algılandı.");
-  console.log("BIST kaynak listesinden " + kodlar.length + " pay kodu alındı.");
-  return kodlar.sort();
+
+  if (sonuc.includes("PAZAR")) {
+    throw new Error("Pay listesi doğrulaması başarısız: PAZAR sembol olarak algılandı.");
+  }
+
+  console.log("BIST kaynak listesinden " + sonuc.length + " benzersiz pay kodu alındı.");
+  return sonuc;
 }
 
 const ortalama = a => { const v = a.filter(Number.isFinite); return v.length ? v.reduce((x,y) => x+y,0)/v.length : NaN; };
