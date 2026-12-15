@@ -4,8 +4,8 @@ const PERIYOT = 3600;
 const KESISIM_BAKIS = 3;
 const TKE_EMA_PERIYODU = 5;
 const VERI_ARALIGI = "3mo";
-const GRUP_BOYUTU = 1;
-const GRUP_BEKLEME = 1200;
+const GRUP_BOYUTU = 4;
+const GRUP_BEKLEME = 350;
 const YAHOO_429_BEKLEMELERI = [2000, 5000, 10000];
 const TAM_BIST_SAYFA = "https://proxy.cors.dev/https://bistsirketleri.com/bist-hisseleri/";
 
@@ -114,10 +114,16 @@ async function hisseAnaliz(sembol){
   const q=res.indicators?.quote?.[0];if(!q)throw new Error("Mum verileri bulunamadı");
   const now=Math.floor(Date.now()/1000),raw=[];
   for(let i=0;i<res.timestamp.length;i++){const [open,high,low,close,volume]=[q.open?.[i],q.high?.[i],q.low?.[i],q.close?.[i],q.volume?.[i]];if([open,high,low,close].every(Number.isFinite))raw.push({zaman:res.timestamp[i],open,high,low,close,volume:Number.isFinite(volume)?volume:NaN});}
-  const mumlar=raw.filter(m=>m.zaman+PERIYOT<=now);if(mumlar.length<40)throw new Error("Yeterli kapanmış saatlik mum yok: "+mumlar.length);
+  const mumlar=raw
+    .filter(m=>m.zaman+PERIYOT<=now && m.open>0 && m.high>0 && m.low>0 && m.close>0 && m.high>=Math.max(m.open,m.close,m.low) && m.low<=Math.min(m.open,m.close,m.high))
+    .sort((a,b)=>a.zaman-b.zaman)
+    .filter((m,i,a)=>i===0 || m.zaman!==a[i-1].zaman);
+  if(mumlar.length<40)throw new Error("Yeterli geçerli kapanmış saatlik mum yok: "+mumlar.length);
+  const sonKapanmisYas=(now-(mumlar[mumlar.length-1].zaman+PERIYOT))/60;
+  if(sonKapanmisYas>7*24*60)throw new Error("Eski veri: son kapanmış mum "+Math.round(sonKapanmisYas/60)+" saat önce. Sinyal üretilemedi.");
   const c=mumlar.map(x=>x.close),h=mumlar.map(x=>x.high),l=mumlar.map(x=>x.low),v=mumlar.map(x=>x.volume),e8=ema(c,8),e20=ema(c,20),ind=tkeHesapla(h,l,c,v),z=c.length-1,last=mumlar[z];
   const emaCross=yukariKesisim(e8,e20),tkeCross=sifirKesisim(ind.tke),sig=anaSinyalKesisim(e8,e20,ind.tke);
-  const age=(now-raw[raw.length-1].zaman)/60,prevV=v.slice(Math.max(0,z-20),z).filter(x=>Number.isFinite(x)&&x>0),avgV=ortalama(prevV);
+  const age=(now-(last.zaman+PERIYOT))/60,prevV=v.slice(Math.max(0,z-20),z).filter(x=>Number.isFinite(x)&&x>0),avgV=ortalama(prevV);
   const volumeRatio=Number.isFinite(last.volume)&&last.volume>0&&avgV>0?last.volume/avgV:NaN;
   const tke=ind.tke[z],tkePrev=ind.tke[z-1],tkeDir=Number.isFinite(tke)&&Number.isFinite(tkePrev)?tke>tkePrev?"YUKARI":tke<tkePrev?"AŞAĞI":"YATAY":"HESAPLANAMADI";
   const prevClose=oncekiSeansKapanisiBul(mumlar),gunlukDegisim=Number.isFinite(prevClose)&&prevClose!==0?(last.close/prevClose-1)*100:NaN;
