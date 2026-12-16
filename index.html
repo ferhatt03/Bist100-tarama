@@ -19,7 +19,7 @@ button{border:0;border-radius:11px;padding:13px 18px;background:#2677e8;color:wh
 .controls{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.controls input{flex:1;min-width:140px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:11px;color:var(--text);font:inherit}
 .tabs{display:flex;gap:7px;overflow:auto;padding:2px 0 8px}.tab{white-space:nowrap;background:var(--panel2);border:1px solid var(--line);color:var(--muted);padding:9px 11px;border-radius:10px;font-size:12px}.tab.active{background:#21436b;color:#fff;border-color:#3c79bb}
 .section-title{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:15px 2px 9px}.section-title h2{font-size:16px;margin:0}.count{color:var(--muted);font-size:12px}
-.list{display:grid;gap:8px}.stock{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}.stock summary{list-style:none;display:grid;grid-template-columns:1fr auto;gap:8px;padding:12px;cursor:pointer;align-items:center}.stock summary::-webkit-details-marker{display:none}.ticker{font-weight:800;font-size:15px}.meta{color:var(--muted);font-size:11px;margin-top:3px}.change{font-size:12px;font-weight:800;margin-top:4px}.change.positive{color:var(--green)}.change.negative{color:var(--red)}.change.neutral{color:var(--muted)}.price{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}.pill{display:inline-block;padding:3px 7px;border-radius:20px;font-size:10px;font-weight:800;margin-top:5px;background:#26354a;color:#c7d4e5}.pill.good{background:#123c32;color:#7de0b5}.pill.wait{background:#49391d;color:#ffd17a}.pill.bad{background:#48272d;color:#ffaaaa}
+.list{display:grid;gap:8px}.stock{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}.stock summary{list-style:none;display:grid;grid-template-columns:1fr auto;gap:8px;padding:12px;cursor:pointer;align-items:center}.stock summary::-webkit-details-marker{display:none}.ticker{font-weight:800;font-size:15px}.meta{color:var(--muted);font-size:11px;margin-top:3px}.change{font-size:12px;font-weight:800;margin-top:4px;color:var(--muted)}.price{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}.pill{display:inline-block;padding:3px 7px;border-radius:20px;font-size:10px;font-weight:800;margin-top:5px;background:#26354a;color:#c7d4e5}.pill.good{background:#123c32;color:#7de0b5}.pill.wait{background:#49391d;color:#ffd17a}.pill.bad{background:#48272d;color:#ffaaaa}
 .details{border-top:1px solid var(--line);padding:11px 12px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.detail small{display:block;color:var(--muted);font-size:10px}.detail b{font-size:12px;font-variant-numeric:tabular-nums}
 .empty{color:var(--muted);padding:20px;text-align:center;border:1px dashed var(--line);border-radius:12px}
 footer{color:var(--muted);font-size:11px;line-height:1.6;margin-top:18px}
@@ -32,7 +32,7 @@ footer{color:var(--muted);font-size:11px;line-height:1.6;margin-top:18px}
     <div><h1>BIST Akıllı Tarama</h1><div class="sub">Tüm paylar · Saatlik ana sinyal · 4 saatlik yön teyidi</div></div>
     <button id="tarama-butonu" onclick="bistTarama()">TARAMAYI BAŞLAT</button>
   </div>
-  <div id="durum" class="status">Tarama başlatılmadı. Son tamamlanan rapor aşağıda gösterilir; yeni tarama başlayınca durum ayrıca güncellenir.</div>
+  <div id="durum" class="status">Tarama başlatılmadı. Sonuçları görmek için taramayı başlat.</div>
   <div class="metrics">
     <div class="metric"><strong id="m-kontrol">—</strong><span>Kontrol edilen</span></div>
     <div class="metric"><strong id="m-islem">—</strong><span>İşlem değerlendirmesi</span></div>
@@ -43,6 +43,8 @@ footer{color:var(--muted);font-size:11px;line-height:1.6;margin-top:18px}
   <div class="panel">
     <b>Tarama geçmişi</b>
     <div class="intro" id="history-info">Bu telefonda tamamlanan taramalar IndexedDB ile saklanır.</div>
+    <div class="controls"><button type="button" class="tab" id="history-export">Geçmişi JSON indir</button><button type="button" class="tab" id="history-compare">Son iki taramayı karşılaştır</button></div>
+    <div class="intro" id="history-compare-result"></div>
     <div id="history-list" class="intro"></div>
   </div>
   <div class="panel warning">
@@ -66,35 +68,19 @@ footer{color:var(--muted);font-size:11px;line-height:1.6;margin-top:18px}
     Veri kaynağı Yahoo Finance'tır ve gecikmeli/eksik olabilir. 4 saatlik teyit, saatlik mumlardan türetilir; gerçek borsa 4 saatlik mum verisi değildir. Aynı taramada semboller sırayla gruplar halinde sorgulandığı için veri zamanları birebir aynı olmayabilir. Eski veya eksik veri görülen semboller işlem kararından önce ayrıca kontrol edilmelidir.
   </footer>
 </main>
-<script src="scanner.js?v=20261215v2"></script>
+<script src="scanner.js?v=20261216v3"></script>
 <script>
 let currentReport=null, activeGroup="İŞLEM DEĞERLENDİRMESİ";
-const DB_NAME="bist-akilli-tarama", DB_STORE="raporlar";
-function dbOpen(){
- return new Promise((resolve,reject)=>{
-  if(!("indexedDB" in window)){reject(new Error("IndexedDB desteklenmiyor"));return;}
-  const req=indexedDB.open(DB_NAME,1);
-  req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains(DB_STORE))db.createObjectStore(DB_STORE,{keyPath:"taramaSaati"});};
-  req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
- });
-}
-async function saveHistory(r){
- try{const db=await dbOpen();await new Promise((resolve,reject)=>{const tx=db.transaction(DB_STORE,"readwrite");tx.objectStore(DB_STORE).put(r);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});db.close();await renderHistory();}
- catch(e){$("history-info").textContent="Tarama geçmişi kaydedilemedi: "+e.message;}
-}
-async function renderHistory(){
- try{const db=await dbOpen();const rows=await new Promise((resolve,reject)=>{const tx=db.transaction(DB_STORE,"readonly");const req=tx.objectStore(DB_STORE).getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error);});db.close();
- rows.sort((a,b)=>String(b.taramaSaati).localeCompare(String(a.taramaSaati)));
- $("history-info").textContent=rows.length+" tamamlanmış tarama bu telefonda saklanıyor.";
- $("history-list").innerHTML=rows.slice(0,8).map((r,i)=>'<div style="padding:7px 0;border-top:1px solid var(--line)">'+esc(r.taramaSaatiTR||r.taramaSaati)+' · '+(r.basarili||0)+' başarılı · '+(r.hata||0)+' hata · '+((r.gruplar?.["İŞLEM DEĞERLENDİRMESİ"]||[]).length)+' işlem değerlendirmesi</div>').join("")||"Henüz kayıt yok.";
- }catch(e){$("history-info").textContent="Bu tarayıcıda yerel geçmiş kullanılamıyor.";}
-}
 const $=id=>document.getElementById(id);
+const DB_NAME="bist-akilli-tarama", DB_STORE="raporlar";
+function dbOpen(){return new Promise((resolve,reject)=>{if(!("indexedDB" in window)){reject(new Error("IndexedDB desteklenmiyor"));return;}const req=indexedDB.open(DB_NAME,1);req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains(DB_STORE))db.createObjectStore(DB_STORE,{keyPath:"taramaSaati"});};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
+async function getAllHistory(){const db=await dbOpen();try{return await new Promise((resolve,reject)=>{const tx=db.transaction(DB_STORE,"readonly"),req=tx.objectStore(DB_STORE).getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error);});}finally{db.close();}}
+async function saveHistory(r){try{const db=await dbOpen();await new Promise((resolve,reject)=>{const tx=db.transaction(DB_STORE,"readwrite");tx.objectStore(DB_STORE).put(r);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});db.close();await renderHistory();}catch(e){const el=$("history-info");if(el)el.textContent="Geçmiş kaydedilemedi: "+e.message;}}
+async function renderHistory(){try{const rows=await getAllHistory();rows.sort((a,b)=>String(b.taramaSaati).localeCompare(String(a.taramaSaati)));$("history-info").textContent=rows.length+" tamamlanmış tarama bu telefonda saklanıyor.";$("history-list").innerHTML=rows.map(r=>'<div style="padding:7px 0;border-top:1px solid var(--line)">'+esc(r.taramaSaatiTR||r.taramaSaati)+' · '+(r.basarili||0)+' başarılı · '+(r.hata||0)+' hata · '+((r.gruplar?.["İŞLEM DEĞERLENDİRMESİ"]||[]).length)+' işlem değerlendirmesi</div>').join("")||"Henüz kayıt yok.";}catch(e){$("history-info").textContent="Bu tarayıcıda yerel geçmiş kullanılamıyor.";}}
 function fmt(n){return Number.isFinite(n)?n.toLocaleString("tr-TR",{maximumFractionDigits:2}):"—"}
 function fmtTime(ts){return Number.isFinite(ts)?new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",dateStyle:"short",timeStyle:"short"}).format(new Date(ts*1000)):"—"}
-function pct(n){return Number.isFinite(n)?(n>0?"+":"")+fmt(n)+"%":"Günlük değişim: —"}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function updateReport(r, persist=true){
+function updateReport(r,persist=true){
  currentReport=r;
  if(persist) saveHistory(r);
  $("m-kontrol").textContent=r.basarili+"/"+r.toplam;
@@ -102,7 +88,9 @@ function updateReport(r, persist=true){
  $("m-oncelik").textContent=r.gruplar["ÖNCELİKLİ TAKİP"].length;
  $("m-hata").textContent=r.hata;
  const ages=r.sonuclar.map(x=>x.hamVeriYasi).filter(Number.isFinite);
- const old=ages.filter(x=>x>7*24*60).length;
+ const oldResults=ages.filter(x=>x>7*24*60).length;
+ const oldErrors=(r.hatalar||[]).filter(x=>/eski veri|stale|1173 saat|günden eski/i.test(x.hata||"")).length;
+ const old=oldResults+oldErrors;
  const maxAge=ages.length?Math.max(...ages):NaN;
  $("scan-info").innerHTML="<b>Son tarama:</b> "+esc(r.taramaSaatiTR)+"<br><b>En eski sembol verisi:</b> "+(Number.isFinite(maxAge)?fmt(maxAge)+" dakika":"—")+" · <b>7 günden eski veri:</b> "+old+" sembol · <b>Başarılı:</b> "+r.basarili+" · <b>Hata:</b> "+r.hata+(Number.isFinite(r.sureSaniye)?" · <b>Süre:</b> "+r.sureSaniye+" sn":"");
  render();
@@ -112,25 +100,18 @@ function render(){
  const q=$("search").value.trim().toLocaleUpperCase("tr-TR");
  const titleMap={"İŞLEM DEĞERLENDİRMESİ":"İşlem değerlendirmesi","ÖNCELİKLİ TAKİP":"Öncelikli takip","TEYİT BEKLEYEN":"Ana sinyal – teyit bekleyen","TAKİP LİSTESİ":"Takip listesi","ZAYIF":"Zayıf hisseler","HATALAR":"Analiz hataları"};
  $("group-title").textContent=q?"Arama sonuçları":titleMap[activeGroup];
- let rows;
- if(activeGroup==="HATALAR"){
-  rows=currentReport.hatalar||[];
-  rows=rows.filter(x=>(x.sembol||"").toLocaleUpperCase("tr-TR").includes(q));
-  $("group-count").textContent=rows.length+" kayıt";
-  if(!rows.length){$("stock-list").innerHTML='<div class="empty">Aramayla eşleşen hata bulunamadı.</div>';return;}
-  $("stock-list").innerHTML=rows.map(x=>'<div class="stock"><div style="padding:12px"><b>'+esc(x.sembol)+'</b><div class="meta">'+esc(x.hata)+'</div></div></div>').join("");
-  return;
- }
- // Arama kutusu doluyken seçili sekmeyle sınırlama yapma; tüm BIST sonuçlarında ara.
- rows=q?(currentReport.sonuclar||[]).filter(x=>(x.sembol||"").toLocaleUpperCase("tr-TR").includes(q)):(currentReport.gruplar[activeGroup]||[]);
+ let rows=activeGroup==="HATALAR"?(currentReport.hatalar||[]):(q?(currentReport.sonuclar||[]):(currentReport.gruplar[activeGroup]||[]));
+ rows=rows.filter(x=>(x.sembol||"").toLocaleUpperCase("tr-TR").includes(q));
  $("group-count").textContent=rows.length+" kayıt";
- if(!rows.length){$("stock-list").innerHTML='<div class="empty">'+(q?"Bu kodla eşleşen hisse bulunamadı.":"Bu grupta gösterilecek kayıt yok.")+'</div>';return;}
+ if(!rows.length){$("stock-list").innerHTML='<div class="empty">Bu grupta gösterilecek kayıt yok.</div>';return;}
+ if(activeGroup==="HATALAR"){
+  $("stock-list").innerHTML=rows.map(x=>'<div class="stock"><div style="padding:12px"><b>'+esc(x.sembol)+'</b><div class="meta">'+esc(x.hata)+'</div></div></div>').join("");return;
+ }
  $("stock-list").innerHTML=rows.map(x=>{
   const cls=x.karar==="İŞLEM DEĞERLENDİRMESİ"?"good":x.teyit4s==="TAMAM"?"wait":"";
-  const d=Number.isFinite(x.gunlukDegisimYuzde)?x.gunlukDegisimYuzde:x.gunlukDegisim;
-  const changeClass=Number.isFinite(d)?d>0?"positive":d<0?"negative":"neutral":"neutral";
-  const groupLabel=q?'<span class="pill">'+esc(x.karar||x.sinif||"SINIFLANDIRILMADI")+'</span> ':"";
-  return '<details class="stock"><summary><div><div class="ticker">'+esc(x.sembol)+'</div><div class="meta">'+esc(x.emaDurum)+' · TKE '+fmt(x.tke)+' ('+esc(x.tkeYon)+')</div><div class="change '+changeClass+'">'+esc(pct(d))+'</div>'+groupLabel+'<span class="pill '+cls+'">'+esc(x.karar||x.sinif)+'</span> <span class="pill '+(x.teyit4s==="TAMAM"?"good":x.teyit4s==="BEKLİYOR"?"wait":"bad")+'">4S '+esc(x.teyit4s)+'</span></div><div class="price">'+fmt(x.kapanis)+'<div class="meta">Hacim '+fmt(x.hacimOrani)+'x</div></div></summary><div class="details">'+detail("Günlük değişim",pct(d))+detail("Önceki seans kapanışı",fmt(x.oncekiSeansKapanisi))+detail("EMA 8",fmt(x.ema8))+detail("EMA 20",fmt(x.ema20))+detail("Fiyat / EMA20",x.fiyatEma20Ustu?"Üstünde":"Altında")+detail("TKE",fmt(x.tke)+" · "+x.tkeYon)+detail("MFI",fmt(x.mfi))+detail("Hacim oranı",fmt(x.hacimOrani)+"x")+detail("Ana sinyal mumu",fmtTime(x.anaSinyalZamani))+detail("Son kapanmış mum",fmtTime(x.sonMumZamani))+detail("Son ham veri",fmtTime(x.sonHamZaman))+detail("Ham veri yaşı",fmt(x.hamVeriYasi)+" dk")+detail("4S TKE",fmt(x.tke4s)+" · "+x.tkeYon4s)+detail("4S EMA",fmt(x.ema84s)+" / "+fmt(x.ema204s))+'</div></details>';
+  const d=Number.isFinite(x.gunlukDegisimYuzde)?x.gunlukDegisimYuzde:x.gunlukDegisim; const ch=Number.isFinite(d)?(d>0?'+':'')+fmt(d)+'%':'Günlük değişim —';
+  const groupLabel=q?'<span class="pill">'+esc(x.karar||x.sinif||'SINIFLANDIRILMADI')+'</span> ':'';
+  return '<details class="stock"><summary><div><div class="ticker">'+esc(x.sembol)+'</div><div class="meta">'+esc(x.emaDurum)+' · TKE '+fmt(x.tke)+' ('+esc(x.tkeYon)+')</div><span class="pill '+cls+'">'+esc(x.karar||x.sinif)+'</span> <span class="pill '+(x.teyit4s==="TAMAM"?"good":x.teyit4s==="BEKLİYOR"?"wait":"bad")+'">4S '+esc(x.teyit4s)+'</span></div><div class="price">'+fmt(x.kapanis)+'<div class="meta">Hacim '+fmt(x.hacimOrani)+'x</div></div></summary><div class="details">'+detail("Günlük değişim",ch)+detail("Önceki seans kapanışı",fmt(x.oncekiSeansKapanisi))+detail("EMA 8",fmt(x.ema8))+detail("EMA 20",fmt(x.ema20))+detail("Fiyat / EMA20",x.fiyatEma20Ustu?"Üstünde":"Altında")+detail("TKE",fmt(x.tke)+" · "+x.tkeYon)+detail("MFI",fmt(x.mfi))+detail("Hacim oranı",fmt(x.hacimOrani)+"x")+detail("Ana sinyal mumu",fmtTime(x.anaSinyalZamani))+detail("Kesişim açıklaması",x.anaSinyalAciklama||"—")+detail("Son mum başlangıcı",fmtTime(x.sonMumZamani))+detail("Son mum kapanışı",fmtTime(Number.isFinite(x.sonMumKapanisZamani)?x.sonMumKapanisZamani:x.sonMumZamani+3600))+detail("Son ham veri",fmtTime(x.sonHamZaman))+detail("Son kapanıştan veri yaşı",fmt(x.hamVeriYasi)+" dk")+detail("4S TKE",fmt(x.tke4s)+" · "+x.tkeYon4s)+detail("4S EMA",fmt(x.ema84s)+" / "+fmt(x.ema204s))+'</div></details>';
  }).join("");
 }
 function detail(k,v){return '<div class="detail"><small>'+esc(k)+'</small><b>'+esc(v)+'</b></div>'}
@@ -138,15 +119,12 @@ $("tabs").addEventListener("click",e=>{const b=e.target.closest("button[data-gro
 $("search").addEventListener("input",render);
 window.addEventListener("bist-tarama-tamamlandi",e=>updateReport(e.detail));
 window.bistRaporuGoster=updateReport;
+if($("history-export"))$("history-export").addEventListener("click",async()=>{try{const rows=await getAllHistory(),blob=new Blob([JSON.stringify(rows,null,2)],{type:"application/json;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="bist-tarama-gecmisi-"+new Date().toISOString().slice(0,10)+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);}catch(e){alert("Geçmiş dışa aktarılamadı: "+e.message);}});
+if($("history-compare"))$("history-compare").addEventListener("click",async()=>{try{const rows=await getAllHistory();rows.sort((a,b)=>String(b.taramaSaati).localeCompare(String(a.taramaSaati)));if(rows.length<2){$("history-compare-result").textContent="Karşılaştırma için en az iki tarama gerekli.";return;}const newer=rows[0],older=rows[1],a=new Map((older.sonuclar||[]).map(x=>[x.sembol,x])),b=new Map((newer.sonuclar||[]).map(x=>[x.sembol,x]));let changed=0,up=0,down=0;for(const [s,x] of a){const y=b.get(s);if(!y)continue;if(x.karar!==y.karar)changed++;const dx=Number.isFinite(x.gunlukDegisimYuzde)?x.gunlukDegisimYuzde:x.gunlukDegisim,dy=Number.isFinite(y.gunlukDegisimYuzde)?y.gunlukDegisimYuzde:y.gunlukDegisim;if(Number.isFinite(dx)&&Number.isFinite(dy)){if(dy>dx)up++;else if(dy<dx)down++;}}$("history-compare-result").innerHTML="<b>Eski:</b> "+esc(older.taramaSaatiTR||older.taramaSaati)+" · <b>Yeni:</b> "+esc(newer.taramaSaatiTR||newer.taramaSaati)+"<br><b>Karar grubu değişen:</b> "+changed+" · <b>Günlük değişimi artan:</b> "+up+" · <b>Azalan:</b> "+down;}catch(e){$("history-compare-result").textContent="Karşılaştırma yapılamadı: "+e.message;}});
 renderHistory();
 </script>
-
 <script>
-// GitHub Actions tarafından üretilen son raporu yükle. Manuel tarama düğmesi korunur.
-fetch("report.json?ts=" + Date.now(), {cache:"no-store"})
-  .then(r => { if (!r.ok) throw new Error("Henüz sunucu raporu yok"); return r.json(); })
-  .then(r => { if (typeof window.bistRaporuGoster === "function") window.bistRaporuGoster(r); })
-  .catch(() => {});
+fetch("report.json?ts="+Date.now(),{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("Henüz sunucu raporu yok");return r.json();}).then(r=>{if(typeof window.bistRaporuGoster==="function")window.bistRaporuGoster(r);}).catch(()=>{});
 </script>
 </body>
 </html>
