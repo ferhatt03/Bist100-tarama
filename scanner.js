@@ -1,4 +1,4 @@
-// BIST AKILLI TARAMA - Yeni karar motoru
+/ BIST AKILLI TARAMA - Yeni karar motoru
 // Teknik ön elemedir; otomatik alım-satım yapmaz.
 const PERIYOT = 3600;
 const KESISIM_BAKIS = 3;
@@ -20,7 +20,7 @@ async function bistTumPaylariGetir() {
     const hucreler = [...satir.querySelectorAll("th,td")].map(h => (h.textContent||"").trim().toLocaleUpperCase("tr-TR"));
     if (hucreler.length < 2) continue;
     const kod = hucreler.find(m => /^(?=.*[A-Z])[A-Z0-9]{3,6}$/.test(m));
-    if (!kod) continue;
+    if (!kod || kod === "PAZAR") continue;
     const tum = hucreler.join(" ");
     if (/BORSA YATIRIM FONU|\bBYF\b|YATIRIM FONU|PORTFOY|PORTFÖY|VARANT|SERTIFIKA|SERTİFİKA|ETF/.test(tum)) continue;
     if (!kodlar.includes(kod)) kodlar.push(kod);
@@ -70,7 +70,16 @@ function formatFiyat(n){return Number.isFinite(n)?n.toLocaleString("tr-TR",{mini
 function formatOran(n){return Number.isFinite(n)?n.toFixed(2)+"x":"-";}
 function yukariKesisim(a,b,bakis=KESISIM_BAKIS){for(let i=Math.max(1,a.length-bakis);i<a.length;i++)if([a[i-1],b[i-1],a[i],b[i]].every(Number.isFinite)&&a[i-1]<=b[i-1]&&a[i]>b[i])return i;return -1;}
 function sifirKesisim(a,bakis=KESISIM_BAKIS){for(let i=Math.max(1,a.length-bakis);i<a.length;i++)if(Number.isFinite(a[i-1])&&Number.isFinite(a[i])&&a[i-1]<=0&&a[i]>0)return i;return -1;}
-function anaSinyalKesisim(e8,e20,tke){for(let i=Math.max(1,e8.length-KESISIM_BAKIS);i<e8.length;i++){const e=Number.isFinite(e8[i-1])&&Number.isFinite(e20[i-1])&&Number.isFinite(e8[i])&&Number.isFinite(e20[i])&&e8[i-1]<=e20[i-1]&&e8[i]>e20[i];const t=Number.isFinite(tke[i-1])&&Number.isFinite(tke[i])&&tke[i-1]<=0&&tke[i]>0;if(e&&t)return i;}return -1;}
+function kesisimIndeksleri(e8,e20,tke){
+  const bas=Math.max(1,e8.length-KESISIM_BAKIS), ema=[], tkeSifir=[], ortak=[];
+  for(let i=bas;i<e8.length;i++){
+    const e=Number.isFinite(e8[i-1])&&Number.isFinite(e20[i-1])&&Number.isFinite(e8[i])&&Number.isFinite(e20[i])&&e8[i-1]<=e20[i-1]&&e8[i]>e20[i];
+    const t=Number.isFinite(tke[i-1])&&Number.isFinite(tke[i])&&tke[i-1]<=0&&tke[i]>0;
+    if(e)ema.push(i); if(t)tkeSifir.push(i); if(e&&t)ortak.push(i);
+  }
+  return {ema,tkeSifir,ortak};
+}
+function anaSinyalKesisim(e8,e20,tke){const k=kesisimIndeksleri(e8,e20,tke);return k.ortak.length?k.ortak[k.ortak.length-1]:-1;}
 
 function istanbulTarih(ts){
   const p=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Istanbul",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date(ts*1000)).map(x=>[x.type,x.value]));
@@ -83,13 +92,13 @@ function oncekiSeansKapanisiBul(mumlar){
   const oncekiMumlar=mumlar.filter(m=>istanbulTarih(m.zaman)===onceki);
   return oncekiMumlar.length?oncekiMumlar[oncekiMumlar.length-1].close:NaN;
 }
-function kesisimAciklamasi(emaIndex,tkeIndex,mumlar){
-  const e=emaIndex>=0,t=tkeIndex>=0;
-  if(e&&t&&emaIndex===tkeIndex)return "EMA8/EMA20 yukarı kesişimi ve TKE sıfır yukarı kesişimi aynı kapanmış mumda gerçekleşti.";
-  if(e&&t)return "İki kesişim de son 3 kapanmış mumda var; ancak aynı mumda gerçekleşmediği için ana sinyal oluşmadı.";
-  if(e)return "EMA8, EMA20'yi yukarı kesti; fakat TKE son 3 kapanmış mumda sıfırın altından üstüne geçmedi.";
-  if(t)return "TKE sıfırı yukarı kesti; fakat EMA8, EMA20'yi son 3 kapanmış mumda yukarı kesmedi.";
-  return "Son 3 kapanmış saatlik mumda gerekli yukarı kesişimlerden hiçbiri oluşmadı.";
+function kesisimAciklamasi(k,mumlar){
+  const e=k.ema.length>0,t=k.tkeSifir.length>0,o=k.ortak.length>0;
+  if(o)return "EMA8/EMA20 ve TKE sıfır yukarı kesişimi aynı kapanmış mumda gerçekleşti ("+istanbulZaman(mumlar[k.ortak[k.ortak.length-1]].zaman)+").";
+  if(e&&t)return "İki kesişim de son 3 kapanmış mumda var; fakat aynı mumda gerçekleşmedi. Ana sinyal oluşmadı.";
+  if(e)return "EMA8/EMA20 yukarı kesişimi var; TKE son 3 kapanmış mumda sıfırın altından üstüne geçmedi.";
+  if(t)return "TKE sıfır yukarı kesişimi var; EMA8/EMA20 son 3 kapanmış mumda yukarı kesmedi.";
+  return "Son 3 kapanmış saatlik mumda EMA veya TKE yukarı kesişimi oluşmadı.";
 }
 function dortSaatlikGrupla(mumlar){
   const gruplar=new Map(),fmt=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Istanbul",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",hourCycle:"h23"});
@@ -114,15 +123,9 @@ async function hisseAnaliz(sembol){
   const q=res.indicators?.quote?.[0];if(!q)throw new Error("Mum verileri bulunamadı");
   const now=Math.floor(Date.now()/1000),raw=[];
   for(let i=0;i<res.timestamp.length;i++){const [open,high,low,close,volume]=[q.open?.[i],q.high?.[i],q.low?.[i],q.close?.[i],q.volume?.[i]];if([open,high,low,close].every(Number.isFinite))raw.push({zaman:res.timestamp[i],open,high,low,close,volume:Number.isFinite(volume)?volume:NaN});}
-  const mumlar=raw
-    .filter(m=>m.zaman+PERIYOT<=now && m.open>0 && m.high>0 && m.low>0 && m.close>0 && m.high>=Math.max(m.open,m.close,m.low) && m.low<=Math.min(m.open,m.close,m.high))
-    .sort((a,b)=>a.zaman-b.zaman)
-    .filter((m,i,a)=>i===0 || m.zaman!==a[i-1].zaman);
-  if(mumlar.length<40)throw new Error("Yeterli geçerli kapanmış saatlik mum yok: "+mumlar.length);
-  const sonKapanmisYas=(now-(mumlar[mumlar.length-1].zaman+PERIYOT))/60;
-  if(sonKapanmisYas>7*24*60)throw new Error("Eski veri: son kapanmış mum "+Math.round(sonKapanmisYas/60)+" saat önce. Sinyal üretilemedi.");
+  const mumlar=raw.filter(m=>m.zaman+PERIYOT<=now&&m.open>0&&m.high>0&&m.low>0&&m.close>0&&m.high>=Math.max(m.open,m.close,m.low)&&m.low<=Math.min(m.open,m.close,m.high)).sort((a,b)=>a.zaman-b.zaman).filter((m,i,a)=>i===0||m.zaman!==a[i-1].zaman);if(mumlar.length<40)throw new Error("Yeterli kapanmış saatlik mum yok: "+mumlar.length);
   const c=mumlar.map(x=>x.close),h=mumlar.map(x=>x.high),l=mumlar.map(x=>x.low),v=mumlar.map(x=>x.volume),e8=ema(c,8),e20=ema(c,20),ind=tkeHesapla(h,l,c,v),z=c.length-1,last=mumlar[z];
-  const emaCross=yukariKesisim(e8,e20),tkeCross=sifirKesisim(ind.tke),sig=anaSinyalKesisim(e8,e20,ind.tke);
+  const crosses=kesisimIndeksleri(e8,e20,ind.tke),emaCross=crosses.ema.length?crosses.ema[crosses.ema.length-1]:-1,tkeCross=crosses.tkeSifir.length?crosses.tkeSifir[crosses.tkeSifir.length-1]:-1,sig=crosses.ortak.length?crosses.ortak[crosses.ortak.length-1]:-1;
   const age=(now-(last.zaman+PERIYOT))/60,prevV=v.slice(Math.max(0,z-20),z).filter(x=>Number.isFinite(x)&&x>0),avgV=ortalama(prevV);
   const volumeRatio=Number.isFinite(last.volume)&&last.volume>0&&avgV>0?last.volume/avgV:NaN;
   const tke=ind.tke[z],tkePrev=ind.tke[z-1],tkeDir=Number.isFinite(tke)&&Number.isFinite(tkePrev)?tke>tkePrev?"YUKARI":tke<tkePrev?"AŞAĞI":"YATAY":"HESAPLANAMADI";
@@ -135,8 +138,8 @@ async function hisseAnaliz(sembol){
     tke,tkeYon:tkeDir,tkeDurumu:Number.isFinite(tke)?"GEÇERLİ":"HESAPLANAMADI",mfi:Number.isFinite(ind.mfi[z])?ind.mfi[z]:NaN,mfiDurumu:Number.isFinite(ind.mfi[z])?"GEÇERLİ":"HACİM VERİSİ EKSİK",
     hacim:last.volume,hacimOrani:volumeRatio,ema8YukariKesisim:emaCross>=0,tkeSifirYukariKesisim:tkeCross>=0,
     ema8KesisimZamani:emaCross>=0?mumlar[emaCross].zaman:NaN,tkeSifirKesisimZamani:tkeCross>=0?mumlar[tkeCross].zaman:NaN,
-    anaSinyal:sig>=0,anaSinyalZamani:sig>=0?mumlar[sig].zaman:NaN,anaSinyalAciklama:kesisimAciklamasi(emaCross,tkeCross,mumlar),
-    sonMumZamani:last.zaman,sonHamZaman:raw[raw.length-1].zaman,hamVeriYasi:age,kapanmisMumSayisi:mumlar.length,mumSayisi4s:four.length,
+    anaSinyal:sig>=0,anaSinyalZamani:sig>=0?mumlar[sig].zaman:NaN,anaSinyalAciklama:kesisimAciklamasi(crosses,mumlar),emaKesisimIndeksleri:crosses.ema.map(i=>mumlar[i].zaman),tkeKesisimIndeksleri:crosses.tkeSifir.map(i=>mumlar[i].zaman),ortakKesisimIndeksleri:crosses.ortak.map(i=>mumlar[i].zaman),
+    sonMumZamani:last.zaman,sonHamZaman:raw[raw.length-1].zaman,hamVeriYasi:age,sonMumKapanisZamani:last.zaman+PERIYOT,sonHamVeriYasiDakika:(now-raw[raw.length-1].zaman)/60,kapanmisMumSayisi:mumlar.length,mumSayisi4s:four.length,
     teyit4s,ema84s:e84,ema204s:e204,tke4s:tke4,tkeYon4s:tkeDir4,fiyat4sUstu:close4>e204};
 }
 function siniflandir(x){
@@ -147,6 +150,7 @@ function siniflandir(x){
 function kararGrubu(x){if(x.anaSinyal&&x.teyit4s==="TAMAM")return "İŞLEM DEĞERLENDİRMESİ";if(siniflandir(x)==="GÜÇLÜ ADAY"&&x.teyit4s==="TAMAM")return "ÖNCELİKLİ TAKİP";if(x.anaSinyal)return "TEYİT BEKLEYEN";return siniflandir(x);}
 function sayiSira(a,b){return (Number.isFinite(b.tke4s)?b.tke4s:-Infinity)-(Number.isFinite(a.tke4s)?a.tke4s:-Infinity)||((Number.isFinite(b.hacimOrani)?b.hacimOrani:-Infinity)-(Number.isFinite(a.hacimOrani)?a.hacimOrani:-Infinity));}
 async function bistTarama(){
+  const baslangicTarama=Date.now();
   if(window.taramaDevamEdiyor)return;window.taramaDevamEdiyor=true;
   const btn=document.querySelector("#tarama-butonu"),status=document.querySelector("#durum");
   if(btn){btn.disabled=true;btn.textContent="TARAMA YAPILIYOR...";}
@@ -163,7 +167,7 @@ async function bistTarama(){
     const enriched=results.map(x=>({...x,sinif:siniflandir(x),karar:kararGrubu(x)}));
     for(const x of enriched){if(groups[x.karar])groups[x.karar].push(x);}
     groups["İŞLEM DEĞERLENDİRMESİ"].sort(sayiSira);groups["ÖNCELİKLİ TAKİP"].sort(sayiSira);
-    const report={taramaSaati:new Date().toISOString(),taramaSaatiTR:new Date().toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",hour12:false}),toplam:symbols.length,basarili:results.length,hata:errors.length,sonuclar:enriched,gruplar:groups,hatalar:errors};
+    const report={sureSaniye:Math.round((Date.now()-baslangicTarama)/1000),taramaSaati:new Date().toISOString(),taramaSaatiTR:new Date().toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",hour12:false}),toplam:symbols.length,basarili:results.length,hata:errors.length,sonuclar:enriched,gruplar:groups,hatalar:errors};
     window.bistSonRapor=report;window.dispatchEvent(new CustomEvent("bist-tarama-tamamlandi",{detail:report}));
     if(status)status.textContent=`Tarama tamamlandı · ${results.length}/${symbols.length} başarılı · ${errors.length} hata`;
     if(typeof window.bistRaporuGoster==="function")window.bistRaporuGoster(report);
