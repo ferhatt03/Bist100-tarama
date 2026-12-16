@@ -1,4 +1,4 @@
-/ BIST AKILLI TARAMA - Yeni karar motoru
+// BIST AKILLI TARAMA - Yeni karar motoru
 // Teknik ön elemedir; otomatik alım-satım yapmaz.
 const PERIYOT = 3600;
 const KESISIM_BAKIS = 3;
