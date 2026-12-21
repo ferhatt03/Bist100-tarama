@@ -4,8 +4,8 @@ const PERIYOT = 3600;
 const KESISIM_BAKIS = 3;
 const TKE_EMA_PERIYODU = 5;
 const VERI_ARALIGI = "3mo";
-const GRUP_BOYUTU = 5;
-const GRUP_BEKLEME = 500;
+const GRUP_BOYUTU = 3;
+const GRUP_BEKLEME = 700;
 const TAM_BIST_SAYFA = "https://proxy.cors.dev/https://bistsirketleri.com/bist-hisseleri/";
 
 async function bistTumPaylariGetir() {
@@ -93,13 +93,14 @@ function dortSaatlikGrupla(mumlar){
   return out;
 }
 
-const RETRY_429_MS = [2000, 5000, 10000];
+const RETRY_429_MS = [5000, 15000, 30000];
 async function yahooFetch(url) {
   for (let attempt = 0; attempt <= RETRY_429_MS.length; attempt++) {
     const response = await fetch(url, { headers: { "user-agent": "Mozilla/5.0 BIST-Scanner/1.0" }, signal: AbortSignal.timeout(30000) });
     if (response.ok) return response;
     if (response.status !== 429 || attempt === RETRY_429_MS.length) throw new Error("Yahoo veri isteği başarısız: " + response.status);
-    await new Promise(resolve => setTimeout(resolve, RETRY_429_MS[attempt]));
+    const jitter = Math.floor(Math.random() * 2500);
+    await new Promise(resolve => setTimeout(resolve, RETRY_429_MS[attempt] + jitter));
   }
   throw new Error("Yahoo veri isteği başarısız");
 }
