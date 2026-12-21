@@ -36,6 +36,7 @@ footer{color:var(--muted);font-size:11px;line-height:1.6;margin-top:18px}
 .compare-summary{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .compare-summary span{padding:6px 9px;background:var(--panel2);border:1px solid var(--line);border-radius:9px;font-size:11px}
 .compare-note{font-size:11px;color:var(--muted);margin-top:8px}
+.history-diff{margin-top:12px;padding:11px;background:var(--panel2);border:1px solid var(--line);border-radius:11px}.history-diff h3{font-size:13px;margin:0 0 7px}.history-diff p{font-size:12px;color:var(--muted);margin:5px 0}.history-diff .diff-good{color:var(--green)}.history-diff .diff-bad{color:var(--red)}.history-diff .diff-table{width:100%;border-collapse:collapse;font-size:11px;margin-top:7px}.history-diff .diff-table td,.history-diff .diff-table th{padding:6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 @media(max-width:600px){.compare-table{min-width:680px}}
 </style>
 </head>
@@ -197,7 +198,27 @@ $("search").addEventListener("input",render);
 window.addEventListener("bist-tarama-tamamlandi",e=>updateReport(e.detail));
 window.bistRaporuGoster=updateReport;
 if($("history-export"))$("history-export").addEventListener("click",async()=>{try{const rows=await getAllHistory(),blob=new Blob([JSON.stringify(rows,null,2)],{type:"application/json;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="bist-tarama-gecmisi-"+new Date().toISOString().slice(0,10)+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);}catch(e){alert("Geçmiş dışa aktarılamadı: "+e.message);}});
-if($("history-compare"))$("history-compare").addEventListener("click",async()=>{try{const rows=await getAllHistory();rows.sort((a,b)=>String(b.taramaSaati).localeCompare(String(a.taramaSaati)));if(rows.length<2){$("history-compare-result").textContent="Karşılaştırma için en az iki tarama gerekli.";return;}const newer=rows[0],older=rows[1],a=new Map((older.sonuclar||[]).map(x=>[x.sembol,x])),b=new Map((newer.sonuclar||[]).map(x=>[x.sembol,x]));let changed=0,up=0,down=0;for(const [s,x] of a){const y=b.get(s);if(!y)continue;if(x.karar!==y.karar)changed++;const dx=Number.isFinite(x.gunlukDegisimYuzde)?x.gunlukDegisimYuzde:x.gunlukDegisim,dy=Number.isFinite(y.gunlukDegisimYuzde)?y.gunlukDegisimYuzde:y.gunlukDegisim;if(Number.isFinite(dx)&&Number.isFinite(dy)){if(dy>dx)up++;else if(dy<dx)down++;}}$("history-compare-result").innerHTML="<b>Eski:</b> "+esc(older.taramaSaatiTR||older.taramaSaati)+" · <b>Yeni:</b> "+esc(newer.taramaSaatiTR||newer.taramaSaati)+"<br><b>Karar grubu değişen:</b> "+changed+" · <b>Günlük değişimi artan:</b> "+up+" · <b>Azalan:</b> "+down;}catch(e){$("history-compare-result").textContent="Karşılaştırma yapılamadı: "+e.message;}});
+if($("history-compare"))$("history-compare").addEventListener("click",async()=>{try{
+ const rows=await getAllHistory();rows.sort((a,b)=>String(b.taramaSaati).localeCompare(String(a.taramaSaati)));
+ if(rows.length<2){$("history-compare-result").textContent="Karşılaştırma için bu telefonda en az iki kayıtlı tarama gerekli. Yeni taramalar bu telefonda saklanır.";return;}
+ const newer=rows[0],older=rows[1],oldRows=older.sonuclar||[],newRows=newer.sonuclar||[];
+ const a=new Map(oldRows.filter(x=>x&&x.sembol).map(x=>[x.sembol,x])),b=new Map(newRows.filter(x=>x&&x.sembol).map(x=>[x.sembol,x]));
+ const priority=x=>!!x&&(x.karar==="ÖNCELİKLİ TAKİP" || x.grup==="ÖNCELİKLİ TAKİP");
+ const oldPriority=oldRows.filter(priority),newPriority=newRows.filter(priority);
+ const exited=oldPriority.filter(x=>!priority(b.get(x.sembol))).map(x=>({symbol:x.sembol,old:x,now:b.get(x.sembol)}));
+ const entered=newPriority.filter(x=>!priority(a.get(x.sembol))).map(x=>({symbol:x.sembol,old:a.get(x.sembol),now:x}));
+ let changed=0,up=0,down=0;const changes=[];
+ for(const [symbol,x] of a){const y=b.get(symbol);if(!y)continue;if((x.karar||x.sinif)!==(y.karar||y.sinif)){changed++;changes.push({symbol,old:x,now:y});}
+ const dx=Number.isFinite(x.gunlukDegisimYuzde)?x.gunlukDegisimYuzde:x.gunlukDegisim,dy=Number.isFinite(y.gunlukDegisimYuzde)?y.gunlukDegisimYuzde:y.gunlukDegisim;if(Number.isFinite(dx)&&Number.isFinite(dy)){if(dy>dx)up++;else if(dy<dx)down++;}}
+ const reason=x=>{const out=[];if(x.ema8>x.ema20)out.push("EMA8 üstte");else out.push("EMA8 üstünlüğü kayboldu");if(x.tkeYon==="YUKARI")out.push("TKE yukarı");else out.push("TKE yönü "+(x.tkeYon||"belirsiz"));if(x.teyit4s)out.push("4S "+x.teyit4s);if(Number.isFinite(x.hacimOrani))out.push("Hacim "+fmt(x.hacimOrani)+"x");if(x.anaSinyal)out.push("Ana sinyal var");else out.push("Ana sinyal yok");return out.join(" · ");};
+ const line=(item,kind)=>{const before=item.old?item.old.karar||item.old.sinif||"—":"Kayıt yok",after=item.now?item.now.karar||item.now.sinif||"—":"Yeni taramada bulunamadı";const detail=item.now||item.old;return "<tr><td><b>"+esc(item.symbol)+"</b></td><td>"+esc(before)+"</td><td>"+esc(after)+"</td><td>"+esc(reason(detail))+(item.old&&item.now?"<br><span class='meta'>Önce: "+esc(reason(item.old))+"</span>":"")+(item.old&&!item.now?"<br><span class='meta'>Son taramada veri yok; karar değişimi olarak yorumlanamaz.</span>":"")+"</td></tr>";};
+ const table=(items,kind)=>items.length?"<table class='diff-table'><thead><tr><th>Hisse</th><th>Eski karar</th><th>Yeni karar</th><th>Teknik durum</th></tr></thead><tbody>"+items.map(x=>line(x,kind)).join("")+"</tbody></table>":"<p>Bu grupta hisse yok.</p>";
+ let html="<b>Eski:</b> "+esc(older.taramaSaatiTR||older.taramaSaati)+" · <b>Yeni:</b> "+esc(newer.taramaSaatiTR||newer.taramaSaati)+"<br><b>Karar grubu değişen:</b> "+changed+" · <b>Günlük değişimi artan:</b> "+up+" · <b>Azalan:</b> "+down;
+ html+="<div class='history-diff'><h3>Öncelikli Takip değişimi</h3><p><b>Eski:</b> "+oldPriority.length+" hisse · <b>Yeni:</b> "+newPriority.length+" hisse · <b>Çıkan:</b> "+exited.length+" · <b>Yeni giren:</b> "+entered.length+"</p><h3 class='diff-bad'>Öncelikli Takip'ten çıkanlar</h3>"+table(exited,"out")+"<h3 class='diff-good' style='margin-top:12px'>Öncelikli Takip'e girenler</h3>"+table(entered,"in")+"</div>";
+ const otherChanges=changes.filter(x=>!exited.some(y=>y.symbol===x.symbol)&&!entered.some(y=>y.symbol===x.symbol));
+ html+="<div class='history-diff'><h3>Diğer karar grubu değişiklikleri ("+otherChanges.length+")</h3>"+table(otherChanges,"other")+"</div>";
+ $("history-compare-result").innerHTML=html;
+ }catch(e){$("history-compare-result").textContent="Karşılaştırma yapılamadı: "+e.message;}});
 renderHistory();
 </script>
 <script>
