@@ -4,9 +4,9 @@ const PERIYOT = 3600;
 const KESISIM_BAKIS = 3;
 const TKE_EMA_PERIYODU = 5;
 const VERI_ARALIGI = "3mo";
-const GRUP_BOYUTU = 4;
-const GRUP_BEKLEME = 350;
-const YAHOO_429_BEKLEMELERI = [2000, 5000, 10000];
+const GRUP_BOYUTU = 3;
+const GRUP_BEKLEME = 700;
+const YAHOO_429_BEKLEMELERI = [5000, 15000, 30000];
 const TAM_BIST_SAYFA = "https://proxy.cors.dev/https://bistsirketleri.com/bist-hisseleri/";
 
 async function bistTumPaylariGetir() {
@@ -112,7 +112,8 @@ async function yahooVeriGetir(url){
     const cevap=await fetch(url,{cache:"no-store"});
     if(cevap.ok)return cevap;
     if(cevap.status!==429||deneme===YAHOO_429_BEKLEMELERI.length)throw new Error("Yahoo veri isteği başarısız: "+cevap.status);
-    await new Promise(resolve=>setTimeout(resolve,YAHOO_429_BEKLEMELERI[deneme]));
+    const jitter=Math.floor(Math.random()*2500);
+    await new Promise(resolve=>setTimeout(resolve,YAHOO_429_BEKLEMELERI[deneme]+jitter));
   }
   throw new Error("Yahoo veri isteği başarısız");
 }
