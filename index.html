@@ -15,6 +15,7 @@ button{border:0;border-radius:11px;padding:13px 18px;background:#2677e8;color:wh
 .metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:12px 0 16px}
 .metric{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:12px}.metric strong{display:block;font-size:22px;font-variant-numeric:tabular-nums}.metric span{font-size:11px;color:var(--muted)}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:13px;margin:12px 0}
+.history-panel{padding:0;overflow:hidden}.history-panel>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 13px;cursor:pointer;font-weight:750}.history-panel>summary::-webkit-details-marker{display:none}.history-panel>summary:after{content:"＋";color:var(--muted);font-size:18px}.history-panel[open]>summary:after{content:"−"}.history-count{font-size:11px;color:var(--muted);font-weight:500;margin-left:auto}.history-content{padding:0 13px 12px;border-top:1px solid var(--line)}.history-content .controls{margin:9px 0}
 .warning{border-left:3px solid var(--amber);color:#e8d6ad}.intro{color:var(--muted);font-size:12px;margin:5px 0 0}
 .controls{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.controls input{flex:1;min-width:140px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:11px;color:var(--text);font:inherit}
 .tabs{display:flex;gap:7px;overflow:auto;padding:2px 0 8px}.tab{white-space:nowrap;background:var(--panel2);border:1px solid var(--line);color:var(--muted);padding:9px 11px;border-radius:10px;font-size:12px}.tab.active{background:#21436b;color:#fff;border-color:#3c79bb}
@@ -40,13 +41,15 @@ footer{color:var(--muted);font-size:11px;line-height:1.6;margin-top:18px}
     <div class="metric"><strong id="m-hata">—</strong><span>Analiz hatası</span></div>
   </div>
   <div id="scan-info" class="panel intro">Tarama zamanı ve veri kalitesi bilgileri burada gösterilecek.</div>
-  <div class="panel">
-    <b>Tarama geçmişi</b>
-    <div class="intro" id="history-info">Bu telefonda tamamlanan taramalar IndexedDB ile saklanır.</div>
-    <div class="controls"><button type="button" class="tab" id="history-export">Geçmişi JSON indir</button><button type="button" class="tab" id="history-compare">Son iki taramayı karşılaştır</button></div>
-    <div class="intro" id="history-compare-result"></div>
-    <div id="history-list" class="intro"></div>
-  </div>
+  <details class="panel history-panel">
+    <summary><span>Tarama geçmişi</span><span class="history-count" id="history-count">Yükleniyor</span></summary>
+    <div class="history-content">
+      <div class="intro" id="history-info">Bu telefonda tamamlanan taramalar IndexedDB ile saklanır.</div>
+      <div class="controls"><button type="button" class="tab" id="history-export">Geçmişi JSON indir</button><button type="button" class="tab" id="history-compare">Son iki taramayı karşılaştır</button></div>
+      <div class="intro" id="history-compare-result"></div>
+      <div id="history-list" class="intro"></div>
+    </div>
+  </details>
   <div class="panel warning">
     <b>Karar kuralı</b>
     <div class="intro">İşlem değerlendirmesi için bugünkü saatlik ana sinyal (EMA8/EMA20 ve TKE sıfır yukarı kesişimi aynı kapanmış mumda) ve 4 saatlik teyit TAMAM olmalıdır. Eski seans kesişimleri yeni sinyal sayılmaz. Erken fırsat ana sinyal değildir; hazırlık listesidir. Destek/direnç ve giriş-hedef-stop seviyeleri teknik referanstır, otomatik alım talimatı değildir.</div>
@@ -69,7 +72,7 @@ footer{color:var(--muted);font-size:11px;line-height:1.6;margin-top:18px}
     Veri kaynağı Yahoo Finance'tır ve gecikmeli/eksik olabilir. 4 saatlik teyit, saatlik mumlardan türetilir; gerçek borsa 4 saatlik mum verisi değildir. Aynı taramada semboller sırayla gruplar halinde sorgulandığı için veri zamanları birebir aynı olmayabilir. Eski veya eksik veri görülen semboller işlem kararından önce ayrıca kontrol edilmelidir.
   </footer>
 </main>
-<script src="scanner.js?v=20261221v1"></script>
+<script src="scanner.js?v=20261221v2"></script>
 <script>
 let currentReport=null, activeGroup="İŞLEM DEĞERLENDİRMESİ";
 const $=id=>document.getElementById(id);
@@ -77,7 +80,7 @@ const DB_NAME="bist-akilli-tarama", DB_STORE="raporlar";
 function dbOpen(){return new Promise((resolve,reject)=>{if(!("indexedDB" in window)){reject(new Error("IndexedDB desteklenmiyor"));return;}const req=indexedDB.open(DB_NAME,1);req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains(DB_STORE))db.createObjectStore(DB_STORE,{keyPath:"taramaSaati"});};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
 async function getAllHistory(){const db=await dbOpen();try{return await new Promise((resolve,reject)=>{const tx=db.transaction(DB_STORE,"readonly"),req=tx.objectStore(DB_STORE).getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error);});}finally{db.close();}}
 async function saveHistory(r){try{const db=await dbOpen();await new Promise((resolve,reject)=>{const tx=db.transaction(DB_STORE,"readwrite");tx.objectStore(DB_STORE).put(r);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});db.close();await renderHistory();}catch(e){const el=$("history-info");if(el)el.textContent="Geçmiş kaydedilemedi: "+e.message;}}
-async function renderHistory(){try{const rows=await getAllHistory();rows.sort((a,b)=>String(b.taramaSaati).localeCompare(String(a.taramaSaati)));$("history-info").textContent=rows.length+" tamamlanmış tarama bu telefonda saklanıyor.";$("history-list").innerHTML=rows.map(r=>'<div style="padding:7px 0;border-top:1px solid var(--line)">'+esc(r.taramaSaatiTR||r.taramaSaati)+' · '+(r.basarili||0)+' başarılı · '+(r.hata||0)+' hata · '+((r.gruplar?.["İŞLEM DEĞERLENDİRMESİ"]||[]).length)+' işlem değerlendirmesi</div>').join("")||"Henüz kayıt yok.";}catch(e){$("history-info").textContent="Bu tarayıcıda yerel geçmiş kullanılamıyor.";}}
+async function renderHistory(){try{const rows=await getAllHistory();rows.sort((a,b)=>String(b.taramaSaati).localeCompare(String(a.taramaSaati)));$("history-count").textContent=rows.length+" kayıt";$("history-info").textContent=rows.length+" tamamlanmış tarama bu telefonda saklanıyor.";$("history-list").innerHTML=rows.map(r=>'<div style="padding:7px 0;border-top:1px solid var(--line)">'+esc(r.taramaSaatiTR||r.taramaSaati)+' · '+(r.basarili||0)+' başarılı · '+(r.hata||0)+' hata · '+((r.gruplar?.["İŞLEM DEĞERLENDİRMESİ"]||[]).length)+' işlem değerlendirmesi</div>').join("")||"Henüz kayıt yok.";}catch(e){$("history-count").textContent="Kullanılamıyor";$("history-info").textContent="Bu tarayıcıda yerel geçmiş kullanılamıyor.";}}
 function fmt(n){return Number.isFinite(n)?n.toLocaleString("tr-TR",{maximumFractionDigits:2}):"—"}
 function fmtTime(ts){return Number.isFinite(ts)?new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",dateStyle:"short",timeStyle:"short"}).format(new Date(ts*1000)):"—"}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
