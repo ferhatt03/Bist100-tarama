@@ -149,7 +149,7 @@ function renderComparison(r){
  $("compare-count").textContent=rows.length+" hisse değerlendirildi";
  $("compare-summary").innerHTML='<span><b>'+main+'</b> ana sinyal + 4S tamam</span><span><b>'+prep+'</b> takip/hazırlık adayı</span><span><b>'+((r.hatalar||[]).length)+'</b> veri hatası</span>';
  if(!rows.length){$("compare-table").innerHTML='<div class="empty">Karşılaştırılacak sonuç bulunamadı.</div>';return;}
- const shown=rows.filter(x=>x.karar!=="ZAYIF").slice(0,20);
+ const shown=rows.filter(x=>x.karar!=="ZAYIF" && x.sinif!=="ZAYIF").slice(0,20);
  $("compare-table").innerHTML='<table class="compare-table"><thead><tr><th># / Hisse</th><th>Olumlu taraf</th><th>Sorun / eksik</th><th>Değerlendirme</th></tr></thead><tbody>'+shown.map((x,i)=>{
   const why=compareReasons(x),decision=compareDecision(x);
   const tone=x.anaSinyal&&x.teyit4s==="TAMAM"?"compare-good":x.erkenFirsat||x.karar==="ÖNCELİKLİ TAKİP"?"compare-warn":"";
@@ -158,6 +158,7 @@ function renderComparison(r){
 }
 function updateReport(r,persist=true){
  currentReport=r;
+ renderComparison(r);
  if(persist) saveHistory(r);
  $("m-kontrol").textContent=r.basarili+"/"+r.toplam;
  $("m-islem").textContent=r.gruplar["İŞLEM DEĞERLENDİRMESİ"].length;
