@@ -1,0 +1,19 @@
+BIST AKILLI TARAMA — KARAR MOTORU V2
+
+GitHub deposunun kök dizinine şu dört dosyayı birlikte yükleyin:
+1. index.html
+2. scanner.js
+3. scanner-node.js
+4. scanner-engine-v2.js
+
+ÖNEMLİ
+- Eski index.html, scanner.js ve scanner-node.js dosyalarını yenileriyle değiştirin.
+- scanner-engine-v2.js yeni dosyadır; mutlaka ekleyin.
+- Dört dosya aynı klasörde, deponun kök dizininde olmalı.
+- GitHub Actions komutu node scanner-node.js olarak kalabilir.
+- index.html ortak karar motorunu scanner.js dosyasından önce yükler.
+- Otomatik alım-satım/emir gönderimi yoktur.
+- TKE2 sıfır merkezlidir; eski TKE değerleriyle birebir kıyaslanmaz.
+- Yeni strateji, ATR, ADX/DMI, destek tepkisi, direnç sıkışması ve kırılım-retest kurulumlarını teknik ön eleme olarak gösterir.
+- Hacim oranı son 20 saatlik mum ortalamasına göredir; seans saatine göre normalize edilmez.
+- Canlı Yahoo verisiyle tüm BIST evreninde uçtan uca test yapılmış değildir. İlk Actions çalışmasında report.json ve hata sayısını kontrol edin.

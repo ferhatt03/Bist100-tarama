@@ -91,8 +91,10 @@ footer{color:var(--muted);font-size:11px;line-height:1.6;margin-top:18px}
   <footer>
     Veri kaynağı Yahoo Finance'tır ve gecikmeli/eksik olabilir. 4 saatlik teyit, saatlik mumlardan türetilir; gerçek borsa 4 saatlik mum verisi değildir. Aynı taramada semboller sırayla gruplar halinde sorgulandığı için veri zamanları birebir aynı olmayabilir. Eski veya eksik veri görülen semboller işlem kararından önce ayrıca kontrol edilmelidir.
   </footer>
+  <div class="meta" style="padding:8px 12px">Yeni TKE2 ölçeği sıfır merkezlidir; eski TKE değerleriyle doğrudan karşılaştırılmaz. Yeni strateji alanları teknik ön elemedir, otomatik emir üretmez. Hacim oranı son 20 saatlik mum ortalamasına dayanır ve seans saatine göre normalize edilmemiştir.</div>
 </main>
-<script src="scanner.js?v=20261221v3"></script>
+<script src="scanner-engine-v2.js?v=20261223v2"></script>
+<script src="scanner.js?v=20261223v2"></script>
 <script>
 let currentReport=null, activeGroup="İŞLEM DEĞERLENDİRMESİ";
 const $=id=>document.getElementById(id);
@@ -116,6 +118,9 @@ function compareScore(x){
  if(Number.isFinite(x.hacimOrani)&&x.hacimOrani>=2)s+=2;else if(Number.isFinite(x.hacimOrani)&&x.hacimOrani>=1.2)s+=1;
  if(Number.isFinite(x.riskGetiri)&&x.riskGetiri>=2)s+=3;else if(Number.isFinite(x.riskGetiri)&&x.riskGetiri>=1)s+=1;
  if(x.direncKirilimi)s+=1;
+ if(x.stratejiGirisDurumu==="TEYITLI_GIRIS_ADAYI"&&Number.isFinite(x.stratejiRiskGetiri)&&x.stratejiRiskGetiri>=1.5)s+=3;
+ else if(x.stratejiGirisDurumu==="KOVALAMA_YOK")s+=1;
+ else if(x.stratejiGirisDurumu==="RISK_GETIRI_UYGUN_DEGIL")s-=2;
  if(Number.isFinite(x.mfi)&&x.mfi>=80)s-=1;
  if(x.planDurumu==="RİSK/GETİRİ ZAYIF")s-=2;
  return s;
@@ -140,6 +145,9 @@ function compareReasons(x){
  else if(Number.isFinite(x.riskGetiri)&&x.riskGetiri>=2)good.push("Risk/getiri "+fmt(x.riskGetiri));
  if(Number.isFinite(x.mfi)&&x.mfi>=80)bad.push("MFI yüksek ("+fmt(x.mfi)+")");
  if(x.direncKirilimi)good.push("Hacimli direnç kırılımı");
+ if(x.stratejiGirisDurumu==="TEYITLI_GIRIS_ADAYI")good.push("Yeni strateji: "+(x.stratejiTipi||"kurulum")+" · giriş adayı");
+ else if(x.stratejiGirisDurumu==="KOVALAMA_YOK")good.push("Kırılım var; retest bekleniyor");
+ else if(x.stratejiGirisDurumu==="RISK_GETIRI_UYGUN_DEGIL")bad.push("Yeni stratejide risk/getiri uygun değil");
  return {good:good.slice(0,3),bad:bad.slice(0,3)};
 }
 function renderComparison(r){
@@ -189,7 +197,7 @@ function render(){
   const cls=x.karar==="İŞLEM DEĞERLENDİRMESİ"?"good":x.teyit4s==="TAMAM"?"wait":"";
   const d=Number.isFinite(x.gunlukDegisimYuzde)?x.gunlukDegisimYuzde:x.gunlukDegisim; const ch=Number.isFinite(d)?(d>0?'+':'')+fmt(d)+'%':'Günlük değişim —';
   const groupLabel=q?'<span class="pill">'+esc(x.karar||x.sinif||'SINIFLANDIRILMADI')+'</span> ':'';
-  return '<details class="stock"><summary><div><div class="ticker">'+esc(x.sembol)+'</div><div class="meta">'+esc(x.emaDurum)+' · TKE '+fmt(x.tke)+' ('+esc(x.tkeYon)+')</div><span class="pill '+cls+'">'+esc(x.karar||x.sinif)+'</span> <span class="pill '+(x.teyit4s==="TAMAM"?"good":x.teyit4s==="BEKLİYOR"?"wait":"bad")+'">4S '+esc(x.teyit4s)+'</span></div><div class="price">'+fmt(x.kapanis)+'<div class="meta">Hacim '+fmt(x.hacimOrani)+'x</div></div></summary><div class="details">'+detail("Günlük değişim",ch)+detail("Önceki seans kapanışı",fmt(x.oncekiSeansKapanisi))+detail("EMA 8",fmt(x.ema8))+detail("EMA 20",fmt(x.ema20))+detail("Fiyat / EMA20",x.fiyatEma20Ustu?"Üstünde":"Altında")+detail("TKE",fmt(x.tke)+" · "+x.tkeYon)+detail("MFI",fmt(x.mfi))+detail("Hacim oranı",fmt(x.hacimOrani)+"x")+detail("Ana sinyal mumu",fmtTime(x.anaSinyalZamani))+detail("Kesişim açıklaması",x.anaSinyalAciklama||"—")+detail("Son mum başlangıcı",fmtTime(x.sonMumZamani))+detail("Son mum kapanışı",fmtTime(Number.isFinite(x.sonMumKapanisZamani)?x.sonMumKapanisZamani:x.sonMumZamani+3600))+detail("Son ham veri",fmtTime(x.sonHamZaman))+detail("Son kapanıştan veri yaşı",fmt(x.hamVeriYasi)+" dk")+detail("4S TKE",fmt(x.tke4s)+" · "+x.tkeYon4s)+detail("4S EMA",fmt(x.ema84s)+" / "+fmt(x.ema204s))+detail("Erken fırsat",x.erkenFirsat?"EVET · "+x.erkenFirsatPuani+"/4":"Hayır")+detail("Hazırlık açıklaması",x.erkenFirsatAciklama||"—")+detail("Saatlik destek",fmt(x.destek1s)+" · test: "+(x.destekTest1s||0))+detail("Saatlik direnç",fmt(x.direnc1s)+" · test: "+(x.direncTest1s||0))+detail("4S destek / direnç",fmt(x.destek4s)+" / "+fmt(x.direnc4s))+detail("Olası giriş bölgesi",fmt(x.girisAlt)+" – "+fmt(x.girisUst))+detail("Teknik hedef / stop",fmt(x.hedef)+" / "+fmt(x.stop))+detail("Risk / getiri",fmt(x.riskGetiri)+" · "+(x.planDurumu||"—"))+detail("Direnç kırılımı",x.direncKirilimi?"HACİMLİ KIRILIM":"Yok")+detail("Ana sinyal güncelliği",x.anaSinyalGuncelMi?"Bugünkü kesişim":x.gecmisAnaSinyal?"Geçmiş kesişim · yeni sinyal değil":"Yeni kesişim yok")+'</div></details>';
+  return '<details class="stock"><summary><div><div class="ticker">'+esc(x.sembol)+'</div><div class="meta">'+esc(x.emaDurum)+' · TKE '+fmt(x.tke)+' ('+esc(x.tkeYon)+')</div><span class="pill '+cls+'">'+esc(x.karar||x.sinif)+'</span> <span class="pill '+(x.teyit4s==="TAMAM"?"good":x.teyit4s==="BEKLİYOR"?"wait":"bad")+'">4S '+esc(x.teyit4s)+'</span></div><div class="price">'+fmt(x.kapanis)+'<div class="meta">Hacim '+fmt(x.hacimOrani)+'x</div></div></summary><div class="details">'+detail("Günlük değişim",ch)+detail("Önceki seans kapanışı",fmt(x.oncekiSeansKapanisi))+detail("EMA 8",fmt(x.ema8))+detail("EMA 20",fmt(x.ema20))+detail("Fiyat / EMA20",x.fiyatEma20Ustu?"Üstünde":"Altında")+detail("TKE",fmt(x.tke)+" · "+x.tkeYon)+detail("MFI",fmt(x.mfi))+detail("Hacim oranı",fmt(x.hacimOrani)+"x")+detail("Ana sinyal mumu",fmtTime(x.anaSinyalZamani))+detail("Kesişim açıklaması",x.anaSinyalAciklama||"—")+detail("Son mum başlangıcı",fmtTime(x.sonMumZamani))+detail("Son mum kapanışı",fmtTime(Number.isFinite(x.sonMumKapanisZamani)?x.sonMumKapanisZamani:x.sonMumZamani+3600))+detail("Son ham veri",fmtTime(x.sonHamZaman))+detail("Son kapanıştan veri yaşı",fmt(x.hamVeriYasi)+" dk")+detail("4S TKE",fmt(x.tke4s)+" · "+x.tkeYon4s)+detail("4S EMA",fmt(x.ema84s)+" / "+fmt(x.ema204s))+detail("Erken fırsat",x.erkenFirsat?"EVET · "+x.erkenFirsatPuani+"/4":"Hayır")+detail("Hazırlık açıklaması",x.erkenFirsatAciklama||"—")+detail("Saatlik destek",fmt(x.destek1s)+" · test: "+(x.destekTest1s||0))+detail("Saatlik direnç",fmt(x.direnc1s)+" · test: "+(x.direncTest1s||0))+detail("4S destek / direnç",fmt(x.destek4s)+" / "+fmt(x.direnc4s))+detail("Olası giriş bölgesi",fmt(x.girisAlt)+" – "+fmt(x.girisUst))+detail("Teknik hedef / stop",fmt(x.hedef)+" / "+fmt(x.stop))+detail("Risk / getiri",fmt(x.riskGetiri)+" · "+(x.planDurumu||"—"))+detail("Yeni strateji",x.stratejiTipi||"Kurulum yok")+detail("Giriş teyidi",x.stratejiGirisDurumu||"—")+detail("Yeni giriş / stop / hedef",fmt(x.stratejiGiris)+" / "+fmt(x.stratejiStop)+" / "+fmt(x.stratejiHedef))+detail("Yeni risk / getiri",fmt(x.stratejiRiskGetiri))+detail("ATR(14) · ADX(14)",fmt(x.atr14)+" · "+fmt(x.adx14))+detail("DMI +DI / -DI",fmt(x.plusDI)+" / "+fmt(x.minusDI))+detail("Strateji açıklaması",x.stratejiAciklama||"—")+detail("Direnç kırılımı",x.direncKirilimi?"HACİMLİ KIRILIM":"Yok")+detail("Ana sinyal güncelliği",x.anaSinyalGuncelMi?"Bugünkü kesişim":x.gecmisAnaSinyal?"Geçmiş kesişim · yeni sinyal değil":"Yeni kesişim yok")+'</div></details>';
  }).join("");
 }
 function detail(k,v){return '<div class="detail"><small>'+esc(k)+'</small><b>'+esc(v)+'</b></div>'}

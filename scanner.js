@@ -1,3 +1,4 @@
+if (!window.BISTDecisionEngine) throw new Error("Karar motoru yüklenemedi: scanner-engine-v2.js");
 // BIST AKILLI TARAMA - Yeni karar motoru
 // Teknik ön elemedir; otomatik alım-satım yapmaz.
 const PERIYOT = 3600;
@@ -61,8 +62,9 @@ function ultimate(h,l,c){
   return o;
 }
 function tkeHesapla(h,l,c,v){
-  const r=rsi(c),s=ema(stochastic(h,l,c),6),f=mfi(h,l,c,v),cc=cci(h,l,c),w=williamsR(h,l,c),mo=momentum(c),u=ultimate(h,l,c);
-  const t=c.map((_,i)=>{const a=[r[i],s[i],f[i],cc[i],w[i],mo[i],u[i]];return a.every(Number.isFinite)?ortalama(a):NaN;});
+  const bars=c.map((close,i)=>({open:close,high:h[i],low:l[i],close,volume:v[i]}));
+  const t= BISTDecisionEngine.tke2(bars);
+  const f=mfi(h,l,c,v);
   return {tke:t,tkeEma:ema(t,TKE_EMA_PERIYODU),mfi:f};
 }
 function istanbulZaman(ts){if(!Number.isFinite(ts))return "-";return new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit",hour12:false}).format(new Date(ts*1000));}
@@ -162,6 +164,7 @@ async function hisseAnaliz(sembol){
   for(let i=0;i<res.timestamp.length;i++){const [open,high,low,close,volume]=[q.open?.[i],q.high?.[i],q.low?.[i],q.close?.[i],q.volume?.[i]];if([open,high,low,close].every(Number.isFinite))raw.push({zaman:res.timestamp[i],open,high,low,close,volume:Number.isFinite(volume)?volume:NaN});}
   const mumlar=raw.filter(m=>m.zaman+PERIYOT<=now&&m.open>0&&m.high>0&&m.low>0&&m.close>0&&m.high>=Math.max(m.open,m.close,m.low)&&m.low<=Math.min(m.open,m.close,m.high)).sort((a,b)=>a.zaman-b.zaman).filter((m,i,a)=>i===0||m.zaman!==a[i-1].zaman);if(mumlar.length<40)throw new Error("Yeterli kapanmış saatlik mum yok: "+mumlar.length);
   const c=mumlar.map(x=>x.close),h=mumlar.map(x=>x.high),l=mumlar.map(x=>x.low),v=mumlar.map(x=>x.volume),e8=ema(c,8),e20=ema(c,20),ind=tkeHesapla(h,l,c,v),z=c.length-1,last=mumlar[z];
+  const sonKapanmisYas=(now-(last.zaman+PERIYOT))/60;if(sonKapanmisYas>7*24*60)throw new Error("Eski veri: son kapanmış mum "+Math.round(sonKapanmisYas/60)+" saat önce. Sinyal üretilemedi.");
   const crosses=kesisimIndeksleri(e8,e20,ind.tke),emaCross=crosses.ema.length?crosses.ema[crosses.ema.length-1]:-1,tkeCross=crosses.tkeSifir.length?crosses.tkeSifir[crosses.tkeSifir.length-1]:-1,sig=crosses.ortak.length?crosses.ortak[crosses.ortak.length-1]:-1;
   const sinyalGuncel=sig>=0&&istanbulTarih(mumlar[sig].zaman)===istanbulTarih(now);
   const erken=erkenFirsatHesapla(e8,e20,ind.tke,z);
@@ -171,9 +174,10 @@ async function hisseAnaliz(sembol){
   const tke=ind.tke[z],tkePrev=ind.tke[z-1],tkeDir=Number.isFinite(tke)&&Number.isFinite(tkePrev)?tke>tkePrev?"YUKARI":tke<tkePrev?"AŞAĞI":"YATAY":"HESAPLANAMADI";
   const prevClose=oncekiSeansKapanisiBul(mumlar),gunlukDegisim=Number.isFinite(prevClose)&&prevClose!==0?(last.close/prevClose-1)*100:NaN;
   const four=dortSaatlikGrupla(mumlar);let teyit4s="VERİ YETERSİZ",e84=NaN,e204=NaN,tke4=NaN,tkeDir4="-",close4=NaN;
-  if(four.length>=40){const c4=four.map(x=>x.close),h4=four.map(x=>x.high),l4=four.map(x=>x.low),v4=four.map(x=>x.volume),a=ema(c4,8),b=ema(c4,20),t=tkeHesapla(h4,l4,c4,v4).tke,j=c4.length-1;e84=a[j];e204=b[j];tke4=t[j];close4=c4[j];tkeDir4=Number.isFinite(t[j])&&Number.isFinite(t[j-1])?t[j]>t[j-1]?"YUKARI":t[j]<t[j-1]?"AŞAĞI":"YATAY":"-";const score=(e84>e204?1:0)+(close4>e204?1:0)+(tke4>20?1:0)+(tkeDir4==="YUKARI"?1:0);teyit4s=score===4?"TAMAM":score>=2?"BEKLİYOR":"ZAYIF";}
+  if(four.length>=40){const c4=four.map(x=>x.close),h4=four.map(x=>x.high),l4=four.map(x=>x.low),v4=four.map(x=>x.volume),a=ema(c4,8),b=ema(c4,20),t=tkeHesapla(h4,l4,c4,v4).tke,j=c4.length-1;e84=a[j];e204=b[j];tke4=t[j];close4=c4[j];tkeDir4=Number.isFinite(t[j])&&Number.isFinite(t[j-1])?t[j]>t[j-1]?"YUKARI":t[j]<t[j-1]?"AŞAĞI":"YATAY":"-";const score=(e84>e204?1:0)+(close4>e204?1:0)+(tke4>0?1:0)+(tkeDir4==="YUKARI"?1:0);teyit4s=score===4?"TAMAM":score>=2?"BEKLİYOR":"ZAYIF";}
   const seviye4s=dortSaatlikGrupla(mumlar).length>=5?destekDirencBul(dortSaatlikGrupla(mumlar),last.close,100):{destek:NaN,destekTest:0,direnc:NaN,direncTest:0};
   const plan=islemPlaniOlustur(last.close,seviye1s,seviye4s,volumeRatio,mumlar);
+  const strateji=BISTDecisionEngine.analyze(mumlar.map(m=>({time:m.zaman,open:m.open,high:m.high,low:m.low,close:m.close,volume:m.volume})));
   return {sembol,kapanis:last.close,canliFiyat:Number.isFinite(res.meta?.regularMarketPrice)?res.meta.regularMarketPrice:last.close,
     oncekiSeansKapanisi:prevClose,gunlukDegisim,gunlukDegisimYuzde:gunlukDegisim,
     ema8:e8[z],ema20:e20[z],emaDurum:e8[z]>e20[z]?"EMA8 ÜSTTE":"EMA8 ALTTA",fiyatEma20Ustu:last.close>e20[z],
@@ -182,7 +186,14 @@ async function hisseAnaliz(sembol){
     ema8KesisimZamani:emaCross>=0?mumlar[emaCross].zaman:NaN,tkeSifirKesisimZamani:tkeCross>=0?mumlar[tkeCross].zaman:NaN,
     anaSinyal:sinyalGuncel,gecmisAnaSinyal:sig>=0,anaSinyalGuncelMi:sinyalGuncel,sinyalYasiMum:sig>=0?z-sig:NaN,anaSinyalZamani:sig>=0?mumlar[sig].zaman:NaN,anaSinyalAciklama:kesisimAciklamasi(crosses,mumlar),emaKesisimIndeksleri:crosses.ema.map(i=>mumlar[i].zaman),tkeKesisimIndeksleri:crosses.tkeSifir.map(i=>mumlar[i].zaman),ortakKesisimIndeksleri:crosses.ortak.map(i=>mumlar[i].zaman),
     sonMumZamani:last.zaman,sonHamZaman:raw[raw.length-1].zaman,hamVeriYasi:age,sonMumKapanisZamani:last.zaman+PERIYOT,sonHamVeriYasiDakika:(now-raw[raw.length-1].zaman)/60,kapanmisMumSayisi:mumlar.length,mumSayisi4s:four.length,
-    teyit4s,ema84s:e84,ema204s:e204,tke4s:tke4,tkeYon4s:tkeDir4,fiyat4sUstu:close4>e204,erkenFirsat:erken.erken,erkenFirsatPuani:erken.puan,erkenFirsatAciklama:erken.aciklama,destek1s:seviye1s.destek,destekTest1s:seviye1s.destekTest,direnc1s:seviye1s.direnc,direncTest1s:seviye1s.direncTest,destek4s:seviye4s.destek,destekTest4s:seviye4s.destekTest,direnc4s:seviye4s.direnc,direncTest4s:seviye4s.direncTest,girisAlt:plan.girisAlt,girisUst:plan.girisUst,hedef:plan.hedef,stop:plan.stop,riskGetiri:plan.riskGetiri,planDurumu:plan.planDurumu,direncKirilimi:plan.direncKirilimi,kirilimSeviyesi:plan.kirilimSeviyesi};
+    teyit4s,ema84s:e84,ema204s:e204,tke4s:tke4,tkeYon4s:tkeDir4,fiyat4sUstu:close4>e204,erkenFirsat:erken.erken,erkenFirsatPuani:erken.puan,erkenFirsatAciklama:erken.aciklama,destek1s:seviye1s.destek,destekTest1s:seviye1s.destekTest,direnc1s:seviye1s.direnc,direncTest1s:seviye1s.direncTest,destek4s:seviye4s.destek,destekTest4s:seviye4s.destekTest,direnc4s:seviye4s.direnc,direncTest4s:seviye4s.direncTest,girisAlt:plan.girisAlt,girisUst:plan.girisUst,hedef:plan.hedef,stop:plan.stop,riskGetiri:plan.riskGetiri,planDurumu:plan.planDurumu,direncKirilimi:plan.direncKirilimi,kirilimSeviyesi:plan.kirilimSeviyesi,
+    kararMotoruSurumu: BISTDecisionEngine.VERSION, stratejiDurumu: strateji.status, stratejiTipi: strateji.setup,
+    stratejiGirisDurumu: strateji.entryStatus, stratejiGiris: strateji.entry, stratejiStop: strateji.stop,
+    stratejiHedef: strateji.target, stratejiRiskGetiri: strateji.riskReward, atr14: strateji.atr,
+    adx14: strateji.adx, plusDI: strateji.plusDI, minusDI: strateji.minusDI,
+    stratejiHacimOrani: strateji.volumeRatio, stratejiDestek: strateji.support,
+    stratejiDirenc: strateji.resistance, stratejiAciklama: strateji.reason,
+    stratejiNotu: strateji.note, stratejiSinyalleri: strateji.signal};
 }
 function siniflandir(x){
   if(x.anaSinyal)return "ANA SİNYAL";
@@ -190,7 +201,7 @@ function siniflandir(x){
   const checks=[Number.isFinite(x.ema8)&&Number.isFinite(x.ema20)&&x.ema8>x.ema20,x.fiyatEma20Ustu,x.tkeYon==="YUKARI",Number.isFinite(x.tke)&&x.tke>0,x.mfiDurumu==="GEÇERLİ",Number.isFinite(x.hacimOrani)&&x.hacimOrani>=1];
   const score=checks.filter(Boolean).length;return score===6?"GÜÇLÜ ADAY":score>=3?"TAKİP LİSTESİ":"ZAYIF";
 }
-function kararGrubu(x){if(x.anaSinyal&&x.teyit4s==="TAMAM")return "İŞLEM DEĞERLENDİRMESİ";if(x.anaSinyal)return "TEYİT BEKLEYEN";if(x.erkenFirsat)return "ERKEN FIRSAT";if(siniflandir(x)==="GÜÇLÜ ADAY"&&x.teyit4s==="TAMAM")return "ÖNCELİKLİ TAKİP";return siniflandir(x);}
+function kararGrubu(x){if(x.anaSinyal&&x.teyit4s==="TAMAM")return "İŞLEM DEĞERLENDİRMESİ";if(x.anaSinyal)return "TEYİT BEKLEYEN";if(x.erkenFirsat)return "ERKEN FIRSAT";const sinif=siniflandir(x);if(sinif==="GÜÇLÜ ADAY"&&x.teyit4s==="TAMAM")return "ÖNCELİKLİ TAKİP";if(sinif==="GÜÇLÜ ADAY")return "TAKİP LİSTESİ";return sinif;}
 function sayiSira(a,b){return (Number.isFinite(b.tke4s)?b.tke4s:-Infinity)-(Number.isFinite(a.tke4s)?a.tke4s:-Infinity)||((Number.isFinite(b.hacimOrani)?b.hacimOrani:-Infinity)-(Number.isFinite(a.hacimOrani)?a.hacimOrani:-Infinity));}
 async function bistTarama(){
   const baslangicTarama=Date.now();
@@ -213,7 +224,6 @@ async function bistTarama(){
     const report={sureSaniye:Math.round((Date.now()-baslangicTarama)/1000),taramaSaati:new Date().toISOString(),taramaSaatiTR:new Date().toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",hour12:false}),toplam:symbols.length,basarili:results.length,hata:errors.length,sonuclar:enriched,gruplar:groups,hatalar:errors};
     window.bistSonRapor=report;window.dispatchEvent(new CustomEvent("bist-tarama-tamamlandi",{detail:report}));
     if(status)status.textContent=`Tarama tamamlandı · ${results.length}/${symbols.length} başarılı · ${errors.length} hata`;
-    if(typeof window.bistRaporuGoster==="function")window.bistRaporuGoster(report);
     return report;
   }catch(e){if(status)status.textContent="Tarama durdu: "+e.message;alert("Tarama başlatılamadı:\n"+e.message);}
   finally{window.taramaDevamEdiyor=false;if(btn){btn.disabled=false;btn.textContent="TARAMAYI BAŞLAT";}}
