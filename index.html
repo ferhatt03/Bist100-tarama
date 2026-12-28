@@ -162,7 +162,7 @@ function renderComparison(r){
  $("compare-table").innerHTML='<table class="compare-table"><thead><tr><th># / Hisse</th><th>Olumlu taraf</th><th>Sorun / eksik</th><th>Değerlendirme</th></tr></thead><tbody>'+shown.map((x,i)=>{
   const why=compareReasons(x),decision=compareDecision(x);
   const tone=x.anaSinyal&&x.teyit4s==="TAMAM"?"compare-good":x.erkenFirsat||x.karar==="ÖNCELİKLİ TAKİP"?"compare-warn":"";
-  return '<tr><td>'+(i+1)+'. <b>'+esc(x.sembol)+'</b><br><span class="compare-pill">'+esc(decision)+'</span></td><td class="compare-good">'+(why.good.map(esc).join("<br>")||"—")+'</td><td class="compare-warn">'+(why.bad.map(esc).join("<br>")||"Belirgin sorun yok")+'</td><td class="'+tone+'"><b>'+esc(x.karar||x.sinif||"—")+'</b><br><span class="meta">Öncelik puanı: '+x._score+'</span></td></tr>';
+  return '<tr><td>'+(i+1)+'. <b>'+esc(x.sembol)+'</b><br><span class="compare-pill">'+esc(decision)+'</span></td><td class="compare-good">'+(why.good.map(esc).join("<br>")||"—")+'</td><td class="compare-warn">'+(why.bad.map(esc).join("<br>")||"—")+'</td><td class="'+tone+'"><b>'+esc(x.karar||x.sinif||"—")+'</b><br><span class="meta">Öncelik puanı: '+x._score+'</span></td></tr>';
  }).join("")+'</tbody></table>';
 }
 function updateReport(r,persist=true){
@@ -230,7 +230,35 @@ if($("history-compare"))$("history-compare").addEventListener("click",async()=>{
 renderHistory();
 </script>
 <script>
-fetch("report.json?ts="+Date.now(),{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("Henüz sunucu raporu yok");return r.json();}).then(r=>{if(typeof window.bistRaporuGoster==="function")window.bistRaporuGoster(r);}).catch(()=>{});
+/*
+  Açılış sırası:
+  1) Önce bu telefondaki en yeni IndexedDB taramasını göster.
+  2) Yerel geçmiş yoksa sunucudaki report.json dosyasına geri dön.
+  3) Açılışta yüklenen raporları yeniden geçmişe kaydetme.
+*/
+(async function(){
+  try {
+    const rows = await getAllHistory();
+    rows.sort((a,b)=>String(b.taramaSaati).localeCompare(String(a.taramaSaati)));
+    if(rows.length){
+      updateReport(rows[0], false);
+      return;
+    }
+  } catch(e) {
+    // Yerel geçmişe erişilemiyorsa sunucu raporunu dene.
+  }
+
+  try {
+    const response = await fetch("report.json?ts="+Date.now(), {cache:"no-store"});
+    if(!response.ok) throw new Error("Henüz sunucu raporu yok");
+    const report = await response.json();
+    if(typeof window.bistRaporuGoster==="function"){
+      window.bistRaporuGoster(report, false);
+    }
+  } catch(e) {
+    // Henüz gösterilecek yerel veya sunucu raporu yok.
+  }
+})();
 </script>
 </body>
 </html>
