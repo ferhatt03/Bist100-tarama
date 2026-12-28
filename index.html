@@ -84,6 +84,7 @@ footer{color:var(--muted);font-size:11px;line-height:1.6;margin-top:18px}
     <button class="tab" data-group="ERKEN FIRSAT">Erken fırsat</button>
     <button class="tab" data-group="TAKİP LİSTESİ">Takip listesi</button>
     <button class="tab" data-group="ZAYIF">Zayıf</button>
+    <button class="tab" data-group="ERTESİ GÜN HAVUZU">Ertesi gün havuzu</button>
     <button class="tab" data-group="HATALAR">Hatalar</button>
   </div>
   <div class="section-title"><h2 id="group-title">İşlem değerlendirmesi</h2><span class="count" id="group-count">0 hisse</span></div>
@@ -91,10 +92,10 @@ footer{color:var(--muted);font-size:11px;line-height:1.6;margin-top:18px}
   <footer>
     Veri kaynağı Yahoo Finance'tır ve gecikmeli/eksik olabilir. 4 saatlik teyit, saatlik mumlardan türetilir; gerçek borsa 4 saatlik mum verisi değildir. Aynı taramada semboller sırayla gruplar halinde sorgulandığı için veri zamanları birebir aynı olmayabilir. Eski veya eksik veri görülen semboller işlem kararından önce ayrıca kontrol edilmelidir.
   </footer>
-  <div class="meta" style="padding:8px 12px">Yeni TKE2 ölçeği sıfır merkezlidir; eski TKE değerleriyle doğrudan karşılaştırılmaz. Yeni strateji alanları teknik ön elemedir, otomatik emir üretmez. Hacim oranı son 20 saatlik mum ortalamasına dayanır ve seans saatine göre normalize edilmemiştir.</div>
+  <div class="meta" style="padding:8px 12px">Yeni TKE2 ölçeği sıfır merkezlidir; eski TKE değerleriyle doğrudan karşılaştırılmaz. Yeni strateji alanları teknik ön elemedir, otomatik emir üretmez. Ertesi Gün Havuzu kapanış adaylarını saklar; sabah teyidi olmadan işlem kararı vermez. Hacim oranı son 20 saatlik mum ortalamasına dayanır ve seans saatine göre normalize edilmemiştir.</div>
 </main>
-<script src="scanner-engine-v2.js?v=20261223v2"></script>
-<script src="scanner.js?v=20261223v2"></script>
+<script src="scanner-engine-v2.js?v=20261228v3"></script>
+<script src="scanner.js?v=20261228v3"></script>
 <script>
 let currentReport=null, activeGroup="İŞLEM DEĞERLENDİRMESİ";
 const $=id=>document.getElementById(id);
@@ -162,7 +163,7 @@ function renderComparison(r){
  $("compare-table").innerHTML='<table class="compare-table"><thead><tr><th># / Hisse</th><th>Olumlu taraf</th><th>Sorun / eksik</th><th>Değerlendirme</th></tr></thead><tbody>'+shown.map((x,i)=>{
   const why=compareReasons(x),decision=compareDecision(x);
   const tone=x.anaSinyal&&x.teyit4s==="TAMAM"?"compare-good":x.erkenFirsat||x.karar==="ÖNCELİKLİ TAKİP"?"compare-warn":"";
-  return '<tr><td>'+(i+1)+'. <b>'+esc(x.sembol)+'</b><br><span class="compare-pill">'+esc(decision)+'</span></td><td class="compare-good">'+(why.good.map(esc).join("<br>")||"—")+'</td><td class="compare-warn">'+(why.bad.map(esc).join("<br>")||"—")+'</td><td class="'+tone+'"><b>'+esc(x.karar||x.sinif||"—")+'</b><br><span class="meta">Öncelik puanı: '+x._score+'</span></td></tr>';
+  return '<tr><td>'+(i+1)+'. <b>'+esc(x.sembol)+'</b><br><span class="compare-pill">'+esc(decision)+'</span></td><td class="compare-good">'+(why.good.map(esc).join("<br>")||"—")+'</td><td class="compare-warn">'+(why.bad.map(esc).join("<br>")||"Belirgin sorun yok")+'</td><td class="'+tone+'"><b>'+esc(x.karar||x.sinif||"—")+'</b><br><span class="meta">Öncelik puanı: '+x._score+'</span></td></tr>';
  }).join("")+'</tbody></table>';
 }
 function updateReport(r,persist=true){
@@ -184,14 +185,26 @@ function updateReport(r,persist=true){
 function render(){
  if(!currentReport)return;
  const q=$("search").value.trim().toLocaleUpperCase("tr-TR");
- const titleMap={"İŞLEM DEĞERLENDİRMESİ":"İşlem değerlendirmesi","ÖNCELİKLİ TAKİP":"Öncelikli takip","TEYİT BEKLEYEN":"Ana sinyal – teyit bekleyen","ERKEN FIRSAT":"Erken fırsat / hazırlık","TAKİP LİSTESİ":"Takip listesi","ZAYIF":"Zayıf hisseler","HATALAR":"Analiz hataları"};
+ const titleMap={"İŞLEM DEĞERLENDİRMESİ":"İşlem değerlendirmesi","ÖNCELİKLİ TAKİP":"Öncelikli takip","TEYİT BEKLEYEN":"Ana sinyal – teyit bekleyen","ERKEN FIRSAT":"Erken fırsat / hazırlık","TAKİP LİSTESİ":"Takip listesi","ZAYIF":"Zayıf hisseler","ERTESİ GÜN HAVUZU":"Ertesi gün fırsat havuzu","HATALAR":"Analiz hataları"};
  $("group-title").textContent=q?"Arama sonuçları":titleMap[activeGroup];
- let rows=activeGroup==="HATALAR"?(currentReport.hatalar||[]):(q?(currentReport.sonuclar||[]):((currentReport.gruplar||{})[activeGroup]||[]));
+ const isPool=activeGroup==="ERTESİ GÜN HAVUZU";
+ let rows=activeGroup==="HATALAR"?(currentReport.hatalar||[]):(isPool?((currentReport.nextDayPool||{}).candidates||[]):(q?(currentReport.sonuclar||[]):((currentReport.gruplar||{})[activeGroup]||[])));
  rows=rows.filter(x=>(x.sembol||"").toLocaleUpperCase("tr-TR").includes(q));
  $("group-count").textContent=rows.length+" kayıt";
  if(!rows.length){$("stock-list").innerHTML='<div class="empty">Bu grupta gösterilecek kayıt yok.</div>';return;}
  if(activeGroup==="HATALAR"){
   $("stock-list").innerHTML=rows.map(x=>'<div class="stock"><div style="padding:12px"><b>'+esc(x.sembol)+'</b><div class="meta">'+esc(x.hata)+'</div></div></div>').join("");return;
+ }
+ if(isPool){
+  const pool=currentReport.nextDayPool||{};
+  const note=pool.not||"Bu havuz son tarama verilerinden oluşturulur; ertesi seans yeniden teyit gerektirir.";
+  const cards=rows.map(x=>{
+   const types=(x.havuzTurleri||[]).join(" · ");
+   const cls=(x.havuzDurumu||"").includes("ZAYIF")?"bad":(x.havuzDurumu||"").includes("TEYİTLİ")?"good":"wait";
+   return '<details class="stock"><summary><div><div class="ticker">'+esc(x.sembol)+'</div><div class="meta">'+esc(types)+'</div><span class="pill '+cls+'">'+esc(x.havuzDurumu||"Sabah teyidi gerekli")+'</span></div><div class="price">'+fmt(x.kapanis)+'<div class="meta">Havuz puanı '+fmt(x.havuzPuani)+'</div></div></summary><div class="details">'+detail("4 saatlik teyit",x.teyit4s||"—")+detail("EMA 8 / EMA 20",fmt(x.ema8)+" / "+fmt(x.ema20))+detail("TKE yönü",x.tkeYon||"—")+detail("Hacim oranı",fmt(x.hacimOrani)+"x")+detail("Giriş / stop / hedef",fmt(x.stratejiGiris)+" / "+fmt(x.stratejiStop)+" / "+fmt(x.stratejiHedef))+detail("Strateji risk / getiri",fmt(x.stratejiRiskGetiri))+detail("Destek / direnç",fmt(x.stratejiDestek)+" / "+fmt(x.stratejiDirenc))+detail("ADX · +DI / -DI",fmt(x.adx14)+" · "+fmt(x.plusDI)+" / "+fmt(x.minusDI))+detail("Değerlendirme",x.stratejiAciklama||x.anaSinyalAciklama||"—")+'</div></details>';
+  }).join("");
+  $("stock-list").innerHTML='<div class="panel intro warning" style="margin-top:0"><b>Havuz oluşturma:</b> '+esc(fmtTime(Date.parse(pool.createdAt||currentReport.taramaSaati)/1000))+'. '+esc(note)+'<br><b>Önemli:</b> Havuz adayı olmak alım sinyali değildir. Ertesi gün açılışta fiyat, hacim, 4S yönü ve risk/getiri yeniden kontrol edilmelidir.</div>'+(cards||'<div class="empty">Bu taramada ertesi gün havuzuna girecek yeterli aday bulunamadı.</div>');
+  return;
  }
  $("stock-list").innerHTML=rows.map(x=>{
   const cls=x.karar==="İŞLEM DEĞERLENDİRMESİ"?"good":x.teyit4s==="TAMAM"?"wait":"";
@@ -230,35 +243,7 @@ if($("history-compare"))$("history-compare").addEventListener("click",async()=>{
 renderHistory();
 </script>
 <script>
-/*
-  Açılış sırası:
-  1) Önce bu telefondaki en yeni IndexedDB taramasını göster.
-  2) Yerel geçmiş yoksa sunucudaki report.json dosyasına geri dön.
-  3) Açılışta yüklenen raporları yeniden geçmişe kaydetme.
-*/
-(async function(){
-  try {
-    const rows = await getAllHistory();
-    rows.sort((a,b)=>String(b.taramaSaati).localeCompare(String(a.taramaSaati)));
-    if(rows.length){
-      updateReport(rows[0], false);
-      return;
-    }
-  } catch(e) {
-    // Yerel geçmişe erişilemiyorsa sunucu raporunu dene.
-  }
-
-  try {
-    const response = await fetch("report.json?ts="+Date.now(), {cache:"no-store"});
-    if(!response.ok) throw new Error("Henüz sunucu raporu yok");
-    const report = await response.json();
-    if(typeof window.bistRaporuGoster==="function"){
-      window.bistRaporuGoster(report, false);
-    }
-  } catch(e) {
-    // Henüz gösterilecek yerel veya sunucu raporu yok.
-  }
-})();
+fetch("report.json?ts="+Date.now(),{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("Henüz sunucu raporu yok");return r.json();}).then(r=>{if(typeof window.bistRaporuGoster==="function")window.bistRaporuGoster(r);}).catch(()=>{});
 </script>
 </body>
 </html>
