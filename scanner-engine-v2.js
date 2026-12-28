@@ -8,7 +8,7 @@
   if (root) root.BISTDecisionEngine = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
-  const VERSION = 'TKE2-DECISION-2.0';
+  const VERSION = 'TKE2-DECISION-2.1';
   const n = v => Number.isFinite(Number(v)) ? Number(v) : null;
   const avg = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
   const ema = (values, period) => {
@@ -53,34 +53,43 @@
     const support=nearestLevel(lv.supports,price,'below');
     const resistanceAbove=nearestLevel(lv.resistances,price,'above');
     const resistanceCrossed=nearestLevel(lv.resistances,price,'below');
-    const tkeUp=tk[i]!=null&&tk[i-1]!=null&&tk[i]>tk[i-1]&&tk[i-1]>=tk[i-2];
+    const tkeUp=tk[i]!=null&&tk[i-1]!=null&&tk[i-2]!=null&&tk[i]>tk[i-1]&&tk[i-1]>=tk[i-2];
     const vols=b.slice(Math.max(0,i-20),i).map(x=>x.volume).filter(x=>x>0);
     const volRatio=vols.length&&last.volume>0?last.volume/avg(vols):null;
     const adxUp=dm.adx[i]!=null&&dm.adx[i-1]!=null&&dm.adx[i]>dm.adx[i-1];
-    const range=last.high-last.low,body=Math.abs(last.close-last.open),closeLocation=range>0?(last.close-last.low)/range:0;
+    const range=last.high-last.low,closeLocation=range>0?(last.close-last.low)/range:0;
+    const directionalUp=dm.plusDI[i]!=null&&dm.minusDI[i]!=null&&dm.plusDI[i]>dm.minusDI[i];
+    const trendConfirmed=directionalUp&&dm.adx[i]!=null&&dm.adx[i]>=15;
     const supportTouch=support!=null&&last.low<=support+atrNow*.25&&last.close>support&&last.close>last.open&&closeLocation>=.6;
-    const bounce=supportTouch&&tkeUp&&tk[i]>-5&&e8[i]>e8[i-1];
+    const bounce=supportTouch&&tkeUp&&tk[i]>-5&&e8[i]>e8[i-1]&&trendConfirmed;
     const nearResistance=resistanceAbove!=null&&(resistanceAbove-price)/price<=.018;
     const recent=b.slice(-8),priorRange=b.slice(-24,-8);
     const compression=nearResistance&&priorRange.length>=8&&(Math.max(...recent.map(x=>x.high))-Math.min(...recent.map(x=>x.low)))<(Math.max(...priorRange.map(x=>x.high))-Math.min(...priorRange.map(x=>x.low)))*.75&&e8[i]>e8[i-3]&&tkeUp;
 
-    // Find a recent close-through of a previously identified pivot, then a later retest and recovery.
-    let crossedLevel=null, crossIndex=-1, retestIndex=-1;
+    // Detect a recent close-through of a pivot resistance. The previous code
+    // compared the current close against a resistance strictly ABOVE current price,
+    // so its breakout condition could never be true.
+    const breakoutEvents=[];
     for(const level of lv.resistances){
       for(let j=Math.max(1,i-7);j<=i;j++){
-        if(b[j-1].close<=level+Math.max(at[j-1]||0,0)*.10&&b[j].close>level+Math.max(at[j]||0,0)*.15){crossedLevel=level;crossIndex=j;}
+        const priorAtr=at[j-1]||0,currentAtr=at[j]||0;
+        const buffer=Math.max(currentAtr*.15,b[j].close*.0015);
+        if(b[j-1].close<=level+priorAtr*.10&&b[j].close>level+buffer)breakoutEvents.push({level,index:j});
       }
     }
+    breakoutEvents.sort((a,b)=>b.index-a.index||Math.abs(price-a.level)-Math.abs(price-b.level));
+    const breakoutEvent=breakoutEvents[0]||null;
+    const crossedLevel=breakoutEvent?breakoutEvent.level:null;
+    const crossIndex=breakoutEvent?breakoutEvent.index:-1;
+    let retestIndex=-1;
     if(crossedLevel!=null&&crossIndex<i){
-      for(let j=crossIndex+1;j<i;j++){
-        if(b[j].low<=crossedLevel+at[j]*.30&&b[j].close>=crossedLevel){retestIndex=j;}
-      }
+      for(let j=crossIndex+1;j<=i;j++)if(at[j]!=null&&b[j].low<=crossedLevel+at[j]*.30&&b[j].close>=crossedLevel)retestIndex=j;
     }
-    const breakoutNow=resistanceAbove!=null&&prior.close<=resistanceAbove&&last.close>resistanceAbove+Math.max(atrNow*.15,price*.0015)&&volRatio!=null&&volRatio>=1.5&&e8[i]>e20[i]&&tk[i]>0&&tkeUp&&dm.plusDI[i]>dm.minusDI[i]&&dm.adx[i]>=18&&adxUp;
-    const retest=crossedLevel!=null&&retestIndex>=crossIndex+1&&last.close>last.open&&last.close>crossedLevel&&last.low<=crossedLevel+atrNow*.35&&last.close>=crossedLevel&&volRatio!=null&&volRatio>=1.0&&e8[i]>e20[i]&&tk[i]>0&&tkeUp&&dm.plusDI[i]>dm.minusDI[i];
+    const breakoutNow=!!breakoutEvent&&crossIndex===i&&volRatio!=null&&volRatio>=1.5&&e8[i]>e20[i]&&tk[i]>0&&tkeUp&&directionalUp&&dm.adx[i]!=null&&dm.adx[i]>=18&&adxUp;
+    const retest=crossedLevel!=null&&crossIndex<i&&retestIndex===i&&last.close>last.open&&last.close>crossedLevel&&last.low<=crossedLevel+atrNow*.35&&volRatio!=null&&volRatio>=1.0&&e8[i]>e20[i]&&tk[i]>0&&tkeUp&&trendConfirmed;
 
     let setup='YOK',entryStatus='GIRIS_YOK',entry=null,stop=null,target=null,rr=null,reason='Uygun kurulum teyit edilmedi.';
-    if(retest){setup='KIRILIM_RETEST';entryStatus='TEYITLI_GIRIS_ADAYI';entry=price;stop=Math.min(crossedLevel-atrNow*.5,last.low-atrNow*.25);target=nearestLevel(lv.resistances,crossedLevel,'above');reason='Önceki direnç kapanışla aşılmış, sonraki retest tutulmuş ve son mum toparlanmış.';}
+    if(retest){setup='KIRILIM_RETEST';entryStatus='TEYITLI_GIRIS_ADAYI';entry=price;stop=Math.min(crossedLevel-atrNow*.5,last.low-atrNow*.25);target=nearestLevel(lv.resistances,price,'above');reason='Önceki direnç kapanışla aşılmış, sonraki retest tutulmuş ve son mum toparlanmış.';}
     else if(bounce){setup='DESTEK_TEPKISI';entryStatus='TEYITLI_GIRIS_ADAYI';entry=price;stop=Math.min(support-atrNow*.5,last.low-atrNow*.25);target=resistanceAbove;reason='Destek bölgesinden yukarı kapanış ve momentum toparlanması.';}
     else if(breakoutNow){setup='KIRILIM_RETEST_BEKLIYOR';entryStatus='KOVALAMA_YOK';reason='Direnç üstünde hacimli kapanış var; retest bekleniyor, fiyat kovalanmıyor.';}
     else if(compression){setup='DIRENC_SIKISMASI';entryStatus='IZLE';reason='Direnç yakınında daralan fiyat aralığı var; kırılım teyidi yok.';}
@@ -88,7 +97,43 @@
     if(entry!=null&&(!rr||rr<1.5)){entryStatus='RISK_GETIRI_UYGUN_DEGIL';reason+=' Hedef bulunamadı veya risk/getiri 1,5 altında.';}
     if(entry!=null&&(!target||target<=entry)){entryStatus='RISK_GETIRI_UYGUN_DEGIL';rr=null;}
     const riskTL=n(opts.maxRiskTL),qty=(entry&&stop&&riskTL>0)?Math.floor(riskTL/(entry-stop)):null;
-    return {version:VERSION,status:'OK',price,ema8:e8[i],ema20:e20[i],tke:tk[i],tkePrevious:tk[i-1],tkeRising:tkeUp,atr:atrNow,plusDI:dm.plusDI[i],minusDI:dm.minusDI[i],adx:dm.adx[i],adxRising:adxUp,volumeRatio:volRatio,support,resistance:resistanceAbove,brokenResistance:crossedLevel,setup,entryStatus,entry,stop,target,riskReward:rr,positionSizeShares:qty,positionRiskTL:qty&&entry&&stop?qty*(entry-stop):null,reason,signal:{supportBounce:bounce,compression,breakout:breakoutNow,retest},note:'TKE2 eski TKE ölçeğiyle karşılaştırılamaz. Hacim oranı son 20 saatlik mum ortalamasına göredir; seans saatine göre normalize değildir. Gerçek işlem öncesi veri tazeliği ve işlem maliyeti ayrıca kontrol edilmelidir.'};
+    return {version:VERSION,status:'OK',price,ema8:e8[i],ema20:e20[i],tke:tk[i],tkePrevious:tk[i-1],tkeRising:tkeUp,atr:atrNow,plusDI:dm.plusDI[i],minusDI:dm.minusDI[i],adx:dm.adx[i],adxRising:adxUp,volumeRatio:volRatio,support,resistance:resistanceAbove,brokenResistance:crossedLevel??resistanceCrossed,setup,entryStatus,entry,stop,target,riskReward:rr,positionSizeShares:qty,positionRiskTL:qty&&entry&&stop?qty*(entry-stop):null,reason,signal:{supportBounce:bounce,compression,breakout:breakoutNow,retest},note:'TKE2 eski TKE ölçeğiyle karşılaştırılamaz. Hacim oranı son 20 saatlik mum ortalamasına göredir; seans saatine göre normalize değildir. Gerçek işlem öncesi veri tazeliği ve işlem maliyeti ayrıca kontrol edilmelidir.'};
   }
-  return {VERSION,ema,rsi,atr,dmi,tke2,analyze};
+  function buildNextDayPool(rows, createdAt=new Date().toISOString()) {
+    const candidates=[];
+    for(const x of (rows||[])){
+      if(!x||!x.sembol)continue;
+      const types=[],setup=x.stratejiTipi||'YOK',entryStatus=x.stratejiGirisDurumu||'GIRIS_YOK';
+      const rr=Number.isFinite(x.stratejiRiskGetiri)?x.stratejiRiskGetiri:null;
+      if(setup==='DESTEK_TEPKISI'||x.stratejiSinyalleri?.supportBounce)types.push('DESTEK TEPKİSİ');
+      if(setup==='KIRILIM_RETEST'||x.stratejiSinyalleri?.retest)types.push('DİRENÇ KIRILIMI + RETEST');
+      if(setup==='KIRILIM_RETEST_BEKLIYOR'||x.stratejiSinyalleri?.breakout)types.push('HACİMLİ KIRILIM · RETEST BEKLE');
+      if(setup==='DIRENC_SIKISMASI'||x.stratejiSinyalleri?.compression)types.push('DİRENÇ SIKIŞMASI');
+      if(x.direncKirilimi)types.push('20 MUM TEPE KIRILIMI');
+      if(x.anaSinyal&&x.teyit4s==='TAMAM')types.push('ANA SİNYAL + 4S TEYİT');
+      if(x.erkenFirsat&&x.erkenFirsatPuani>=3&&x.tkeYon==='YUKARI'&&x.teyit4s!=='ZAYIF')types.push('ERKEN FIRSAT / HAZIRLIK');
+      if(!types.length)continue;
+      const confirmed=(setup==='DESTEK_TEPKISI'||setup==='KIRILIM_RETEST')&&entryStatus==='TEYITLI_GIRIS_ADAYI'&&rr!=null&&rr>=1.5;
+      let status='HAZIRLIK ADAYI · SABAH TEYİDİ GEREKLİ';
+      if(entryStatus==='RISK_GETIRI_UYGUN_DEGIL'||(rr!=null&&rr<1.5))status='RİSK/GETİRİ ZAYIF · İŞLEM ADAYI DEĞİL';
+      else if(confirmed)status='KURULUM TEYİTLİ · SABAH YENİDEN KONTROL';
+      else if(types.some(t=>t.includes('KIRILIM')&&t.includes('RETEST BEKLE')))status='KIRILIM VAR · RETEST BEKLENİYOR';
+      else if(types.includes('DİRENÇ SIKIŞMASI'))status='SIKIŞMA VAR · KIRILIM TEYİDİ YOK';
+      else if(x.anaSinyal&&x.teyit4s==='TAMAM')status='ANA SİNYAL VAR · SABAH TEKRAR TEYİT';
+      let score=0;
+      if(confirmed)score+=4;
+      if(x.teyit4s==='TAMAM')score+=2;else if(x.teyit4s==='BEKLİYOR')score+=1;
+      if(Number.isFinite(x.hacimOrani)&&x.hacimOrani>=1.5)score+=2;else if(Number.isFinite(x.hacimOrani)&&x.hacimOrani>=1)score+=1;
+      if(x.tkeYon==='YUKARI')score+=1;
+      if(Number.isFinite(x.ema8)&&Number.isFinite(x.ema20)&&x.ema8>x.ema20)score+=1;
+      if(Number.isFinite(x.adx14)&&x.adx14>=18&&Number.isFinite(x.plusDI)&&Number.isFinite(x.minusDI)&&x.plusDI>x.minusDI)score+=1;
+      if(rr!=null&&rr>=2)score+=2;else if(rr!=null&&rr<1.5)score-=2;
+      if(Number.isFinite(x.mfi)&&x.mfi>=80)score-=1;
+      if(x.teyit4s==='ZAYIF')score-=2;
+      candidates.push({...x,havuzTurleri:[...new Set(types)],havuzDurumu:status,havuzPuani:score,havuzRiskGetiri:rr});
+    }
+    candidates.sort((a,b)=>b.havuzPuani-a.havuzPuani||((Number.isFinite(b.hacimOrani)?b.hacimOrani:0)-(Number.isFinite(a.hacimOrani)?a.hacimOrani:0)));
+    return {version:VERSION,createdAt,adaySayisi:candidates.length,candidates,sabahTeyidiGerekli:true,not:'Bu liste son tarama/kapanış verisinden oluşturulan izleme havuzudur. Ertesi seans açılışında veri, fiyat, hacim, destek/direnç ve risk/getiri yeniden doğrulanmadan işlem kararı verilmez. Otomatik emir üretmez.'};
+  }
+  return {VERSION,ema,rsi,atr,dmi,tke2,analyze,buildNextDayPool};
 });

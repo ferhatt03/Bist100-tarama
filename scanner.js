@@ -217,11 +217,14 @@ async function bistTarama(){
       if(status)status.textContent=`Tarama sürüyor: ${done}/${symbols.length} hisse · ${Math.floor(start/GRUP_BOYUTU)+1}/${total} grup · ${errors.length} hata`;
       if(start+GRUP_BOYUTU<symbols.length)await new Promise(r=>setTimeout(r,GRUP_BEKLEME));
     }
-    const groups={"İŞLEM DEĞERLENDİRMESİ":[],"ÖNCELİKLİ TAKİP":[],"TEYİT BEKLEYEN":[],"ERKEN FIRSAT":[],"TAKİP LİSTESİ":[],"ZAYIF":[]};
+    const groups={"İŞLEM DEĞERLENDİRMESİ":[],"ÖNCELİKLİ TAKİP":[],"TEYİT BEKLEYEN":[],"ERKEN FIRSAT":[],"TAKİP LİSTESİ":[],"ZAYIF":[],"ERTESİ GÜN HAVUZU":[]};
     const enriched=results.map(x=>({...x,sinif:siniflandir(x),karar:kararGrubu(x)}));
     for(const x of enriched){if(groups[x.karar])groups[x.karar].push(x);}
     groups["İŞLEM DEĞERLENDİRMESİ"].sort(sayiSira);groups["ÖNCELİKLİ TAKİP"].sort(sayiSira);
-    const report={sureSaniye:Math.round((Date.now()-baslangicTarama)/1000),taramaSaati:new Date().toISOString(),taramaSaatiTR:new Date().toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",hour12:false}),toplam:symbols.length,basarili:results.length,hata:errors.length,sonuclar:enriched,gruplar:groups,hatalar:errors};
+    const taramaSaati=new Date().toISOString();
+    const nextDayPool=BISTDecisionEngine.buildNextDayPool(enriched,taramaSaati);
+    groups["ERTESİ GÜN HAVUZU"]=nextDayPool.candidates;
+    const report={sureSaniye:Math.round((Date.now()-baslangicTarama)/1000),taramaSaati,taramaSaatiTR:new Date(taramaSaati).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",hour12:false}),toplam:symbols.length,basarili:results.length,hata:errors.length,sonuclar:enriched,gruplar:groups,nextDayPool,hatalar:errors};
     window.bistSonRapor=report;window.dispatchEvent(new CustomEvent("bist-tarama-tamamlandi",{detail:report}));
     if(status)status.textContent=`Tarama tamamlandı · ${results.length}/${symbols.length} başarılı · ${errors.length} hata`;
     return report;

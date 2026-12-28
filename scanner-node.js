@@ -198,10 +198,14 @@ async function bistTarama(){
     console.log(`Tarama: ${done}/${symbols.length} · ${Math.floor(start/GRUP_BOYUTU)+1}/${total} grup · ${errors.length} hata`);
     if (start + GRUP_BOYUTU < symbols.length) await new Promise(resolve => setTimeout(resolve, GRUP_BEKLEME));
   }
-  const groups = {"İŞLEM DEĞERLENDİRMESİ":[],"ÖNCELİKLİ TAKİP":[],"TEYİT BEKLEYEN":[],"ERKEN FIRSAT":[],"TAKİP LİSTESİ":[],"ZAYIF":[]};
-  for (const x of results) { const g = kararGrubu(x); if (groups[g]) groups[g].push(x); }
+  const groups = {"İŞLEM DEĞERLENDİRMESİ":[],"ÖNCELİKLİ TAKİP":[],"TEYİT BEKLEYEN":[],"ERKEN FIRSAT":[],"TAKİP LİSTESİ":[],"ZAYIF":[],"ERTESİ GÜN HAVUZU":[]};
+  const enriched=results.map(x=>({...x,sinif:siniflandir(x),karar:kararGrubu(x)}));
+  for (const x of enriched) { const g=x.karar; if (groups[g]) groups[g].push(x); }
   groups["İŞLEM DEĞERLENDİRMESİ"].sort(sayiSira); groups["ÖNCELİKLİ TAKİP"].sort(sayiSira);
-  const report = {sureSaniye:Math.round((Date.now()-baslangicTarama)/1000),taramaSaati:new Date().toISOString(),taramaSaatiTR:new Date().toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",hour12:false}),toplam:symbols.length,basarili:results.length,hata:errors.length,sonuclar:results.map(x=>({...x,sinif:siniflandir(x),karar:kararGrubu(x)})),gruplar:groups,hatalar:errors};
+  const taramaSaati=new Date().toISOString();
+  const nextDayPool=BISTDecisionEngine.buildNextDayPool(enriched,taramaSaati);
+  groups["ERTESİ GÜN HAVUZU"]=nextDayPool.candidates;
+  const report = {sureSaniye:Math.round((Date.now()-baslangicTarama)/1000),taramaSaati,taramaSaatiTR:new Date(taramaSaati).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",hour12:false}),toplam:symbols.length,basarili:results.length,hata:errors.length,sonuclar:enriched,gruplar:groups,nextDayPool,hatalar:errors};
   await fs.writeFile("report.json", JSON.stringify(report, null, 2) + "\n", "utf8");
   console.log(`Tamamlandı: ${results.length}/${symbols.length} başarılı · ${errors.length} hata`);
   return report;
