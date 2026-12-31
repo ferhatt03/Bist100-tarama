@@ -15,9 +15,21 @@ const YEDEK_EVREN_URL = "https://raw.githubusercontent.com/mrtndy/bist-radar/mai
 const MIN_BIST_SEMBOL = 580;
 let BIST_EVREN_KAYNAGI = "";
 
+// KAP bazı ihraççı kayıtlarında işlem kodunun yanında kurum/üyelik kodunu da
+// stockCode alanında virgülle verir. Bunlar ayrı Yahoo .IS payları değildir.
+// KAP Sektörler sayfasındaki eşleşmeler esas alınarak alternatif kodlar ayrılır.
+const KAP_ALTERNATIF_KODLAR = new Set([
+  "ACP", "ALK", "FIN", "GLB", "ICB", "IYF", "IYM", "KLN", "OMD",
+  "OYA", "SEK", "SKY", "TGB", "THL", "TIB", "TRA", "TSK", "TVB", "YKB"
+]);
+const KAP_TEST_KODLARI = new Set(["KTEST"]);
+let SON_DISLANAN_KODLAR = [];
+
 function kodlariTekillestir(kodlar) {
-  return [...new Set(kodlar.map(x => String(x || "").trim().toLocaleUpperCase("tr-TR"))
+  const temiz = [...new Set(kodlar.map(x => String(x || "").trim().toLocaleUpperCase("tr-TR"))
     .filter(x => /^(?=.*[A-Z])[A-Z0-9]{3,6}$/.test(x)))].sort();
+  SON_DISLANAN_KODLAR = temiz.filter(x => KAP_ALTERNATIF_KODLAR.has(x) || KAP_TEST_KODLARI.has(x));
+  return temiz.filter(x => !KAP_ALTERNATIF_KODLAR.has(x) && !KAP_TEST_KODLARI.has(x));
 }
 
 async function bistTumPaylariGetir() {
@@ -55,6 +67,8 @@ async function bistTumPaylariGetir() {
       source: BIST_EVREN_KAYNAGI,
       updatedAt: new Date().toISOString(),
       count: sonuc.length,
+      excludedCount: SON_DISLANAN_KODLAR.length,
+      excludedSymbols: SON_DISLANAN_KODLAR,
       symbols: sonuc
     }, null, 2) + "\n", "utf8");
     console.log("KAP pay evreni alındı:", sonuc.length, "benzersiz sembol");
@@ -85,6 +99,8 @@ async function bistTumPaylariGetir() {
       generatedAt: new Date().toISOString(),
       freshness: "Anlık görüntü; KAP canlı yanıtı alınamadı.",
       count: sonuc.length,
+      excludedCount: SON_DISLANAN_KODLAR.length,
+      excludedSymbols: SON_DISLANAN_KODLAR,
       symbols: sonuc
     }, null, 2) + "\n", "utf8");
     console.warn("Yedek pay evreni kullanıldı:", sonuc.length, "sembol; canlı KAP doğrulaması yok.");
