@@ -7,28 +7,52 @@ const TKE_EMA_PERIYODU = 5;
 const VERI_ARALIGI = "3mo";
 const GRUP_BOYUTU = 3;
 const GRUP_BEKLEME = 700;
-const TAM_BIST_SAYFA = "https://proxy.cors.dev/https://bistsirketleri.com/bist-hisseleri/";
+// BIST pay listesi: KAP aktif BIST şirketleri API'si
+const KAP_BIST_API = "https://www.kap.org.tr/tr/api/company/items/IGS/A";
 
 async function bistTumPaylariGetir() {
-  const url = "https://bistsirketleri.com/bist-hisseleri/?_=" + Date.now();
-  const cevap = await fetch(url, { headers: { "user-agent": "Mozilla/5.0 BIST-Scanner/1.0" }, signal: AbortSignal.timeout(30000) });
-  if (!cevap.ok) throw new Error("BIST pay listesi alınamadı: " + cevap.status);
-  const html = await cevap.text();
-  if (!html || html.length < 10000) throw new Error("BIST liste sayfası eksik geldi.");
-  const kodlar = [];
-  const rows = html.match(/<tr\b[\s\S]*?<\/tr>/gi) || [];
-  for (const row of rows) {
-    const cells = [...row.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)]
-      .map(m => m[1].replace(/<[^>]*>/g, " ").replace(/&nbsp;|&#160;/gi, " ").replace(/&amp;/gi, "&").replace(/&#x([0-9a-f]+);/gi, (_,x)=>String.fromCharCode(parseInt(x,16))).replace(/&#(\d+);/g,(_,x)=>String.fromCharCode(Number(x))).trim().toLocaleUpperCase("tr-TR"));
-    if (cells.length < 2) continue;
-    const kod = cells.find(x => /^(?=.*[A-Z])[A-Z0-9]{3,6}$/.test(x));
-    if (!kod || kod === "PAZAR") continue;
-    const all = cells.join(" ");
-    if (/BORSA YATIRIM FONU|\bBYF\b|YATIRIM FONU|PORTFOY|PORTFÖY|VARANT|SERTIFIKA|SERTİFİKA|ETF/.test(all)) continue;
-    if (!kodlar.includes(kod)) kodlar.push(kod);
+  const cevap = await fetch(KAP_BIST_API + "?_=" + Date.now(), {
+    headers: {
+      "user-agent": "Mozilla/5.0 BIST-Scanner/1.0",
+      "accept": "application/json, text/plain, */*",
+      "referer": "https://www.kap.org.tr/tr/bist-sirketler"
+    },
+    signal: AbortSignal.timeout(30000)
+  });
+
+  if (!cevap.ok) {
+    throw new Error("KAP BIST pay listesi alınamadı: " + cevap.status);
   }
-  if (kodlar.length < 300) throw new Error("Yeterli pay kodu çıkarılamadı: " + kodlar.length);
-  return kodlar.sort();
+
+  const data = await cevap.json();
+  if (!Array.isArray(data)) {
+    throw new Error("KAP pay listesi beklenen JSON formatında değil.");
+  }
+
+  const kodSeti = new Set();
+
+  for (const sirket of data) {
+    if (!sirket || (sirket.kapMemberState && sirket.kapMemberState !== "A")) continue;
+
+    // KAP bazı şirketlerde birden fazla pay kodunu virgülle ayırarak verebilir.
+    const hamKodlar = String(sirket.stockCode || "")
+      .toLocaleUpperCase("tr-TR")
+      .split(/[,;\s]+/);
+
+    for (const hamKod of hamKodlar) {
+      const kod = hamKod.trim();
+      if (/^(?=.*[A-Z])[A-Z0-9]{3,6}$/.test(kod)) kodSeti.add(kod);
+    }
+  }
+
+  const kodlar = [...kodSeti].sort();
+
+  if (kodlar.length < 300) {
+    throw new Error("KAP listesinden yeterli pay kodu çıkarılamadı: " + kodlar.length);
+  }
+
+  console.info("KAP BIST pay listesi alındı:", kodlar.length, "kod");
+  return kodlar;
 }
 
 const ortalama = a => { const v=a.filter(Number.isFinite); return v.length?v.reduce((x,y)=>x+y,0)/v.length:NaN; };
