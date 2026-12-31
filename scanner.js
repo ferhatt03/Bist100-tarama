@@ -8,26 +8,97 @@ const VERI_ARALIGI = "3mo";
 const GRUP_BOYUTU = 3;
 const GRUP_BEKLEME = 700;
 const YAHOO_429_BEKLEMELERI = [5000, 15000, 30000];
-const TAM_BIST_SAYFA = "https://proxy.cors.dev/https://bistsirketleri.com/bist-hisseleri/";
+
+// BIST listesi için birincil kaynak; aşağıda üç farklı CORS erişimi denenir.
+const TAM_BIST_SAYFA = "https://bistsirketleri.com/bist-hisseleri/";
 
 async function bistTumPaylariGetir() {
-  const cevap = await fetch(TAM_BIST_SAYFA + "?_=" + Date.now(), {cache:"no-store", credentials:"omit"});
-  if (!cevap.ok) throw new Error("BIST pay listesi alınamadı: " + (cevap.headers.get("X-Cors-Error") || cevap.status));
-  const html = await cevap.text();
-  if (!html || html.length < 10000) throw new Error("BIST liste sayfası eksik geldi.");
-  const belge = new DOMParser().parseFromString(html, "text/html");
-  const kodlar = [];
-  for (const satir of belge.querySelectorAll("tr")) {
-    const hucreler = [...satir.querySelectorAll("th,td")].map(h => (h.textContent||"").trim().toLocaleUpperCase("tr-TR"));
-    if (hucreler.length < 2) continue;
-    const kod = hucreler.find(m => /^(?=.*[A-Z])[A-Z0-9]{3,6}$/.test(m));
-    if (!kod || kod === "PAZAR") continue;
-    const tum = hucreler.join(" ");
-    if (/BORSA YATIRIM FONU|\bBYF\b|YATIRIM FONU|PORTFOY|PORTFÖY|VARANT|SERTIFIKA|SERTİFİKA|ETF/.test(tum)) continue;
-    if (!kodlar.includes(kod)) kodlar.push(kod);
+  const hedef = TAM_BIST_SAYFA + "?_=" + Date.now();
+  const istekler = [
+    {
+      ad: "corsproxy.io",
+      url: "https://corsproxy.io/?url=" + encodeURIComponent(hedef)
+    },
+    {
+      ad: "allorigins",
+      url: "https://api.allorigins.win/raw?url=" + encodeURIComponent(hedef)
+    },
+    {
+      ad: "proxy.cors.dev",
+      url: "https://proxy.cors.dev/" + hedef
+    }
+  ];
+
+  const hatalar = [];
+
+  for (const kaynak of istekler) {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 20000);
+      let cevap;
+      try {
+        cevap = await fetch(kaynak.url, {
+          cache: "no-store",
+          credentials: "omit",
+          signal: controller.signal
+        });
+      } finally {
+        clearTimeout(timeout);
+      }
+
+      if (!cevap.ok) throw new Error("HTTP " + cevap.status);
+
+      const html = await cevap.text();
+      if (!html || html.length < 5000) throw new Error("Kaynak boş veya eksik HTML döndürdü");
+
+      const belge = new DOMParser().parseFromString(html, "text/html");
+      const kodlar = [];
+
+      for (const satir of belge.querySelectorAll("tr")) {
+        const hucreler = [...satir.querySelectorAll("th,td")]
+          .map(h => (h.textContent || "").trim().toLocaleUpperCase("tr-TR"));
+        if (hucreler.length < 2) continue;
+
+        const kod = hucreler.find(m => /^(?=.*[A-Z])[A-Z0-9]{3,6}$/.test(m));
+        if (!kod || kod === "PAZAR") continue;
+
+        const tum = hucreler.join(" ");
+        if (/BORSA YATIRIM FONU|\bBYF\b|YATIRIM FONU|PORTFOY|PORTFÖY|VARANT|SERTIFIKA|SERTİFİKA|ETF/.test(tum)) continue;
+        if (!kodlar.includes(kod)) kodlar.push(kod);
+      }
+
+      if (kodlar.length < 300) throw new Error("Yeterli pay kodu çıkarılamadı: " + kodlar.length);
+
+      const sonuc = kodlar.sort();
+
+      // Son başarılı listeyi sakla; canlı kaynaklar geçici olarak erişilemezse kullanılır.
+      try {
+        localStorage.setItem("bist_tam_pay_listesi_v1", JSON.stringify({
+          tarih: Date.now(),
+          kodlar: sonuc
+        }));
+      } catch (_) {}
+
+      console.info("BIST pay listesi alındı:", kaynak.ad, sonuc.length);
+      return sonuc;
+    } catch (e) {
+      const mesaj = e?.message || "Bilinmeyen hata";
+      hatalar.push(kaynak.ad + ": " + mesaj);
+      console.warn("BIST liste kaynağı başarısız:", kaynak.ad, mesaj);
+    }
   }
-  if (kodlar.length < 300) throw new Error("Yeterli pay kodu çıkarılamadı: " + kodlar.length);
-  return kodlar.sort();
+
+  // Canlı kaynaklar başarısızsa son başarılı listeyi kullan.
+  try {
+    const kayit = JSON.parse(localStorage.getItem("bist_tam_pay_listesi_v1") || "null");
+    if (kayit && Array.isArray(kayit.kodlar) && kayit.kodlar.length >= 300) {
+      console.warn("Canlı BIST listesi alınamadı; son kayıtlı liste kullanılıyor.", kayit.tarih);
+      return kayit.kodlar;
+    }
+  } catch (_) {}
+
+  throw new Error("BIST pay listesi alınamadı. Denenen kaynaklar: " + hatalar.join(" | ") +
+    ". Daha önce kayıtlı bir liste de bulunamadı.");
 }
 
 const ortalama = a => { const v=a.filter(Number.isFinite); return v.length?v.reduce((x,y)=>x+y,0)/v.length:NaN; };
