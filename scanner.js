@@ -9,75 +9,57 @@ const GRUP_BOYUTU = 3;
 const GRUP_BEKLEME = 700;
 const YAHOO_429_BEKLEMELERI = [5000, 15000, 30000];
 
-// BIST listesi: KAP'a ve CORS proxy sitelerine doğrudan istek göndermez.
-// JSON listesi GitHub üzerinde yayımlanır; jsDelivr ve GitHub Raw aynaları denenir.
-const BIST_LISTE_KAYNAKLARI = [
-  "https://cdn.jsdelivr.net/gh/ahmeterenodaci/Istanbul-Stock-Exchange--BIST--including-symbols-and-logos@main/without_logo.json",
-  "https://raw.githubusercontent.com/ahmeterenodaci/Istanbul-Stock-Exchange--BIST--including-symbols-and-logos/main/without_logo.json"
-];
+// Tarayıcı, Node/GitHub Actions tarafından üretilen aynı ortak evren dosyasını okur.
+const BIST_EVREN_DOSYASI = "bist-universe.json";
+const MIN_BIST_SEMBOL = 580;
+
+function bistKodlariniTekillestir(kodlar) {
+  return [...new Set(kodlar.map(x => String(x || "").trim().toLocaleUpperCase("tr-TR"))
+    .filter(x => /^(?=.*[A-Z])[A-Z0-9]{3,6}$/.test(x)))].sort();
+}
 
 async function bistTumPaylariGetir() {
   const hatalar = [];
-
-  for (const adres of BIST_LISTE_KAYNAKLARI) {
-    try {
-      const ayirac = adres.includes("?") ? "&" : "?";
-      const cevap = await fetch(adres + ayirac + "_=" + Date.now(), {
-        method: "GET",
-        mode: "cors",
-        cache: "no-store",
-        credentials: "omit",
-        headers: { "accept": "application/json, text/plain, */*" },
-        signal: AbortSignal.timeout(25000)
-      });
-
-      if (!cevap.ok) throw new Error("HTTP " + cevap.status);
-
-      const veri = await cevap.json();
-      if (!Array.isArray(veri)) throw new Error("JSON listesi beklenen formatta değil");
-
-      const kodSeti = new Set();
-      for (const kayit of veri) {
-        const kod = String(kayit?.symbol ?? "").trim().toLocaleUpperCase("tr-TR");
-        const unvan = String(kayit?.name ?? "").toLocaleUpperCase("tr-TR");
-
-        if (!/^(?=.*[A-Z])[A-Z0-9]{3,6}$/.test(kod)) continue;
-        if (/BORSA YATIRIM FONU|YATIRIM FONU|\\bBYF\\b|VARANT|SERTİFİKA|SERTIFIKA|\\bETF\\b/.test(unvan)) continue;
-        kodSeti.add(kod);
-      }
-
-      const sonuc = [...kodSeti].sort();
-      if (sonuc.length < 300) throw new Error("Yeterli pay kodu bulunamadı: " + sonuc.length);
-
-      try {
-        localStorage.setItem("bist_tam_pay_listesi_v1", JSON.stringify({
-          tarih: Date.now(),
-          kodlar: sonuc
-        }));
-      } catch (_) {}
-
-      console.info("BIST pay listesi alındı:", sonuc.length, "sembol", adres);
-      return sonuc;
-    } catch (e) {
-      const mesaj = e?.message || "Bilinmeyen hata";
-      hatalar.push(adres + ": " + mesaj);
-      console.warn("BIST liste kaynağı başarısız:", mesaj);
+  try {
+    const ayirac = BIST_EVREN_DOSYASI.includes("?") ? "&" : "?";
+    const cevap = await fetch(BIST_EVREN_DOSYASI + ayirac + "_=" + Date.now(), {
+      method: "GET",
+      cache: "no-store",
+      credentials: "same-origin",
+      headers: { "accept": "application/json" },
+      signal: AbortSignal.timeout(20000)
+    });
+    if (!cevap.ok) throw new Error("HTTP " + cevap.status);
+    const veri = await cevap.json();
+    const hamKodlar = Array.isArray(veri) ? veri : veri?.symbols;
+    if (!Array.isArray(hamKodlar)) throw new Error("Ortak evren dosyasında symbols dizisi bulunamadı");
+    const sonuc = bistKodlariniTekillestir(hamKodlar.map(x => typeof x === "string" ? x : x?.symbol));
+    if (sonuc.length < MIN_BIST_SEMBOL) {
+      throw new Error("Ortak evren yalnızca " + sonuc.length + " kod içeriyor; alt sınır " + MIN_BIST_SEMBOL);
     }
+    try {
+      localStorage.setItem("bist_ortak_evren_v2", JSON.stringify({
+        tarih: Date.now(),
+        kaynak: veri?.source || "ortak evren dosyası",
+        kodlar: sonuc
+      }));
+    } catch (_) {}
+    console.info("Ortak BIST evreni yüklendi:", sonuc.length, "sembol", veri?.source || "");
+    return sonuc;
+  } catch (e) {
+    hatalar.push(e?.message || "Bilinmeyen hata");
   }
 
-  // Ağ geçici olarak erişilemezse tarayıcıda saklanan son başarılı listeyi kullan.
+  // Yalnızca daha önce kaydedilmiş, genişliği doğrulanmış ortak liste kullanılabilir.
   try {
-    const kayit = JSON.parse(localStorage.getItem("bist_tam_pay_listesi_v1") || "null");
-    if (kayit && Array.isArray(kayit.kodlar) && kayit.kodlar.length >= 300) {
-      console.warn("Canlı BIST listesi alınamadı; son kayıtlı liste kullanılıyor.", kayit.tarih);
+    const kayit = JSON.parse(localStorage.getItem("bist_ortak_evren_v2") || "null");
+    if (kayit && Array.isArray(kayit.kodlar) && kayit.kodlar.length >= MIN_BIST_SEMBOL) {
+      console.warn("Ortak evren dosyası açılamadı; son doğrulanmış ortak liste kullanılıyor.", kayit.tarih);
       return kayit.kodlar;
     }
   } catch (_) {}
 
-  throw new Error(
-    "BIST pay listesi alınamadı. Denenen kaynaklar: " + hatalar.join(" | ") +
-    ". Daha önce kayıtlı bir liste de bulunamadı."
-  );
+  throw new Error("Ortak BIST evreni yüklenemedi: " + hatalar.join(" | ") + ". Önce GitHub Actions taramasını çalıştırıp bist-universe.json dosyasını yayımlayın.");
 }
 
 const ortalama = a => { const v=a.filter(Number.isFinite); return v.length?v.reduce((x,y)=>x+y,0)/v.length:NaN; };
@@ -274,7 +256,7 @@ async function bistTarama(){
     const taramaSaati=new Date().toISOString();
     const nextDayPool=BISTDecisionEngine.buildNextDayPool(enriched,taramaSaati);
     groups["ERTESİ GÜN HAVUZU"]=nextDayPool.candidates;
-    const report={sureSaniye:Math.round((Date.now()-baslangicTarama)/1000),taramaSaati,taramaSaatiTR:new Date(taramaSaati).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",hour12:false}),toplam:symbols.length,basarili:results.length,hata:errors.length,sonuclar:enriched,gruplar:groups,nextDayPool,hatalar:errors};
+    const report={sureSaniye:Math.round((Date.now()-baslangicTarama)/1000),taramaSaati,taramaSaatiTR:new Date(taramaSaati).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",hour12:false}),toplam:symbols.length,basarili:results.length,hata:errors.length,evrenKaynak:"bist-universe.json",sonuclar:enriched,gruplar:groups,nextDayPool,hatalar:errors};
     window.bistSonRapor=report;window.dispatchEvent(new CustomEvent("bist-tarama-tamamlandi",{detail:report}));
     if(status)status.textContent=`Tarama tamamlandı · ${results.length}/${symbols.length} başarılı · ${errors.length} hata`;
     return report;
