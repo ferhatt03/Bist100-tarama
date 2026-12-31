@@ -1,4 +1,5 @@
 const BISTDecisionEngine = require("./scanner-engine-v2.js");
+const { writeFile } = require("node:fs/promises");
 // BIST AKILLI TARAMA - Yeni karar motoru
 // Teknik ön elemedir; otomatik alım-satım yapmaz.
 const PERIYOT = 3600;
@@ -7,51 +8,93 @@ const TKE_EMA_PERIYODU = 5;
 const VERI_ARALIGI = "3mo";
 const GRUP_BOYUTU = 3;
 const GRUP_BEKLEME = 700;
-// BIST hisse listesi: KAP'a doğrudan istek göndermez.
-// Kaynak: GitHub'da yayımlanan, KAP verilerinden derlenmiş sembol JSON'u.
-// İlk ayna jsDelivr, ikinci ayna raw.githubusercontent.com.
-const BIST_LISTE_KAYNAKLARI = [
-  "https://cdn.jsdelivr.net/gh/ahmeterenodaci/Istanbul-Stock-Exchange--BIST--including-symbols-and-logos@main/without_logo.json",
-  "https://raw.githubusercontent.com/ahmeterenodaci/Istanbul-Stock-Exchange--BIST--including-symbols-and-logos/main/without_logo.json"
-];
+// BIST evreni: önce KAP'ın aktif ve işlem gören pay kayıtları.
+// KAP erişimi engellenirse, KAP verisinden üretilmiş geniş GitHub anlık görüntüsü kullanılır.
+const KAP_EVREN_URL = "https://www.kap.org.tr/tr/api/company/items/IGS/A";
+const YEDEK_EVREN_URL = "https://raw.githubusercontent.com/mrtndy/bist-radar/main/data/universe.json";
+const MIN_BIST_SEMBOL = 580;
+let BIST_EVREN_KAYNAGI = "";
+
+function kodlariTekillestir(kodlar) {
+  return [...new Set(kodlar.map(x => String(x || "").trim().toLocaleUpperCase("tr-TR"))
+    .filter(x => /^(?=.*[A-Z])[A-Z0-9]{3,6}$/.test(x)))].sort();
+}
 
 async function bistTumPaylariGetir() {
   const hatalar = [];
+  const ortakBasliklar = {
+    "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+    "accept": "application/json",
+    "referer": "https://www.kap.org.tr/tr/bildirim-sorgu"
+  };
 
-  for (const url of BIST_LISTE_KAYNAKLARI) {
-    try {
-      const cevap = await fetch(url, {
-        headers: { "user-agent": "Mozilla/5.0 BIST-Scanner/1.0", "accept": "application/json" },
-        signal: AbortSignal.timeout(30000)
-      });
-      if (!cevap.ok) throw new Error("HTTP " + cevap.status);
+  // 1) Birincil kaynak: KAP aktif şirketler + payları işlem görüyor filtresi.
+  try {
+    const cevap = await fetch(KAP_EVREN_URL, {
+      headers: ortakBasliklar,
+      signal: AbortSignal.timeout(25000),
+      cache: "no-store"
+    });
+    if (!cevap.ok) throw new Error("HTTP " + cevap.status);
+    const kayitlar = await cevap.json();
+    if (!Array.isArray(kayitlar)) throw new Error("KAP yanıtı dizi formatında değil");
 
-      const data = await cevap.json();
-      if (!Array.isArray(data)) throw new Error("JSON beklenen dizi formatında değil");
-
-      const kodSeti = new Set();
-      for (const item of data) {
-        const kod = String(item?.symbol ?? "").trim().toLocaleUpperCase("tr-TR");
-        const unvan = String(item?.name ?? "").toLocaleUpperCase("tr-TR");
-        if (!/^(?=.*[A-Z])[A-Z0-9]{3,6}$/.test(kod)) continue;
-        if (/BORSA YATIRIM FONU|YATIRIM FONU|\\bBYF\\b|VARANT|SERTİFİKA|SERTIFIKA|\\bETF\\b/.test(unvan)) continue;
-        kodSeti.add(kod);
-      }
-
-      const kodlar = [...kodSeti].sort();
-      if (kodlar.length < 300) throw new Error("Yeterli pay kodu bulunamadı: " + kodlar.length);
-      if (kodlar.includes("PAZAR")) throw new Error("Liste doğrulaması başarısız: PAZAR sembol olarak bulundu");
-
-      console.log("BIST pay listesi alındı:", url, kodlar.length, "sembol");
-      return kodlar;
-    } catch (e) {
-      const mesaj = e?.message || "Bilinmeyen hata";
-      hatalar.push(url + " -> " + mesaj);
-      console.warn("BIST liste kaynağı başarısız:", mesaj);
+    const kodlar = [];
+    for (const kayit of kayitlar) {
+      if (String(kayit?.kapMemberState) !== "A") continue;
+      if (String(kayit?.payIslemDurumu) !== "1") continue;
+      const payKodlari = String(kayit?.stockCode || "").split(",");
+      for (const kod of payKodlari) kodlar.push(kod);
     }
+    const sonuc = kodlariTekillestir(kodlar);
+    if (sonuc.length < MIN_BIST_SEMBOL) {
+      throw new Error("KAP'tan yalnızca " + sonuc.length + " aktif işlem gören kod geldi; alt sınır " + MIN_BIST_SEMBOL);
+    }
+    BIST_EVREN_KAYNAGI = "KAP / aktif ve işlem gören paylar";
+    await writeFile("bist-universe.json", JSON.stringify({
+      source: BIST_EVREN_KAYNAGI,
+      updatedAt: new Date().toISOString(),
+      count: sonuc.length,
+      symbols: sonuc
+    }, null, 2) + "\n", "utf8");
+    console.log("KAP pay evreni alındı:", sonuc.length, "benzersiz sembol");
+    return sonuc;
+  } catch (e) {
+    const mesaj = e?.message || "Bilinmeyen hata";
+    hatalar.push("KAP: " + mesaj);
+    console.warn("KAP evreni alınamadı:", mesaj);
   }
 
-  throw new Error("BIST pay listesi alınamadı. Denenen kaynaklar: " + hatalar.join(" | "));
+  // 2) Yedek kaynak: KAP'tan derlenmiş geniş sembol anlık görüntüsü.
+  try {
+    const cevap = await fetch(YEDEK_EVREN_URL, {
+      headers: { "user-agent": "Mozilla/5.0 BIST-Scanner/1.0", "accept": "application/json" },
+      signal: AbortSignal.timeout(25000),
+      cache: "no-store"
+    });
+    if (!cevap.ok) throw new Error("HTTP " + cevap.status);
+    const kayitlar = await cevap.json();
+    if (!Array.isArray(kayitlar)) throw new Error("Yedek JSON dizi formatında değil");
+    const sonuc = kodlariTekillestir(kayitlar.map(x => x?.symbol));
+    if (sonuc.length < MIN_BIST_SEMBOL) {
+      throw new Error("Yedek kaynaktan yalnızca " + sonuc.length + " kod geldi; alt sınır " + MIN_BIST_SEMBOL);
+    }
+    BIST_EVREN_KAYNAGI = "KAP kaynaklı GitHub yedeği (canlı doğrulama değil)";
+    await writeFile("bist-universe.json", JSON.stringify({
+      source: BIST_EVREN_KAYNAGI,
+      generatedAt: new Date().toISOString(),
+      freshness: "Anlık görüntü; KAP canlı yanıtı alınamadı.",
+      count: sonuc.length,
+      symbols: sonuc
+    }, null, 2) + "\n", "utf8");
+    console.warn("Yedek pay evreni kullanıldı:", sonuc.length, "sembol; canlı KAP doğrulaması yok.");
+    return sonuc;
+  } catch (e) {
+    const mesaj = e?.message || "Bilinmeyen hata";
+    hatalar.push("Yedek: " + mesaj);
+  }
+
+  throw new Error("Güvenilir BIST evreni alınamadı. Tarama durduruldu; eksik listeyle tarama yapılmayacak. " + hatalar.join(" | "));
 }
 
 const ortalama = a => { const v=a.filter(Number.isFinite); return v.length?v.reduce((x,y)=>x+y,0)/v.length:NaN; };
@@ -228,7 +271,7 @@ async function bistTarama(){
   const taramaSaati=new Date().toISOString();
   const nextDayPool=BISTDecisionEngine.buildNextDayPool(enriched,taramaSaati);
   groups["ERTESİ GÜN HAVUZU"]=nextDayPool.candidates;
-  const report = {sureSaniye:Math.round((Date.now()-baslangicTarama)/1000),taramaSaati,taramaSaatiTR:new Date(taramaSaati).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",hour12:false}),toplam:symbols.length,basarili:results.length,hata:errors.length,sonuclar:enriched,gruplar:groups,nextDayPool,hatalar:errors};
+  const report = {sureSaniye:Math.round((Date.now()-baslangicTarama)/1000),taramaSaati,taramaSaatiTR:new Date(taramaSaati).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",hour12:false}),toplam:symbols.length,basarili:results.length,hata:errors.length,evrenKaynak:BIST_EVREN_KAYNAGI,sonuclar:enriched,gruplar:groups,nextDayPool,hatalar:errors};
   await fs.writeFile("report.json", JSON.stringify(report, null, 2) + "\n", "utf8");
   console.log(`Tamamlandı: ${results.length}/${symbols.length} başarılı · ${errors.length} hata`);
   return report;
